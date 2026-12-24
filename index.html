@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Shelf Jam Sort 货架大堵塞</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#2b1a12 radial-gradient(120% 90% at 50% 0%,#5a3620 0%,#2b1a12 70%);display:flex;justify-content:center;overflow:hidden;color:#fff}
+#wrap{position:relative;width:min(480px,100vw);height:min(100dvh,calc(min(480px,100vw)*16/9));display:flex;flex-direction:column;background:linear-gradient(#7a4a26,#5d3719 55%,#4a2a12);box-shadow:0 0 60px #000c}
+#hud{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
+.pill{background:#0006;border:2px solid #ffb84d66;border-radius:999px;padding:4px 12px;font-weight:800;font-size:16px;display:flex;gap:5px;align-items:center}
+#lvlPill{margin:0 auto}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:2px solid #ffb84d66;background:#0006;color:#fff;font-size:19px;cursor:pointer}
+.iconbtn:active{transform:scale(.93)}
+#orders{display:flex;gap:8px;justify-content:center;padding:4px 10px 6px;min-height:52px}
+.order{background:#fff8ec;color:#5d3719;border-radius:12px;padding:4px 10px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;border:3px solid #0003;transition:.25s}
+.order.cur{border-color:#ffd23e;box-shadow:0 0 14px #ffd23eaa;transform:scale(1.07)}
+.order.done{opacity:.45}
+.order .sw{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:13px;border:2px solid #0003}
+#cv{flex:1;width:100%;display:block;touch-action:manipulation;cursor:pointer}
+#props{display:flex;gap:10px;justify-content:center;padding:6px 10px 2px}
+.prop{position:relative;width:86px;padding:7px 0 5px;border-radius:14px;border:3px solid #0004;background:linear-gradient(#ffb84d,#f28c28);color:#4a2405;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 0 #0006}
+.prop:active{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+.prop .n{position:absolute;top:-9px;right:-7px;background:#e63946;color:#fff;border-radius:999px;min-width:24px;height:24px;display:grid;place-items:center;font-size:13px;border:2px solid #fff}
+.prop .cost{display:block;font-size:11px;font-weight:700;opacity:.75}
+#modes{display:flex;gap:6px;justify-content:center;padding:6px 10px 10px}
+.mode{flex:1;padding:8px 0;min-height:44px;border-radius:12px;border:2px solid #ffb84d55;background:#0005;color:#ffe9c9;font-weight:800;font-size:13px;cursor:pointer}
+.mode:active{transform:scale(.96)}
+.overlay{position:absolute;inset:0;background:#1d0f06cc;display:none;place-items:center;z-index:20;padding:18px}
+.overlay.on{display:grid}
+.panel{background:linear-gradient(#fff6e6,#ffe3ba);color:#5d3719;border-radius:22px;border:4px solid #b06a2c;padding:20px 18px;width:min(400px,92%);max-height:92%;overflow:auto;text-align:center;box-shadow:0 14px 40px #000a;animation:pop .28s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.panel h2{font-size:26px;margin-bottom:6px}
+.panel .sub{font-size:14px;opacity:.8;margin-bottom:12px}
+.bigbtn{display:block;width:100%;margin:8px 0;padding:14px;border-radius:16px;border:3px solid #0003;background:linear-gradient(#7ed957,#38b24a);color:#fff;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 5px 0 #0005}
+.bigbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #0005}
+.bigbtn.alt{background:linear-gradient(#ffb84d,#f28c28)}
+.bigbtn.ghost{background:#fff8;color:#5d3719}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+.lvbtn{aspect-ratio:1;border-radius:12px;border:3px solid #0003;background:linear-gradient(#ffb84d,#f28c28);color:#fff;font-weight:900;font-size:16px;cursor:pointer;position:relative}
+.lvbtn.locked{background:#cbb59a;color:#8a7457}
+.lvbtn .st{position:absolute;bottom:1px;left:0;right:0;font-size:9px;letter-spacing:1px}
+.skinGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.skin{border-radius:12px;border:3px solid #0002;padding:8px 2px;cursor:pointer;background:#fff9;font-size:11px;font-weight:800}
+.skin.eq{border-color:#38b24a;box-shadow:0 0 10px #38b24a88}
+.skin .dots{display:flex;justify-content:center;gap:2px;margin-bottom:4px}
+.skin .dots i{width:13px;height:13px;border-radius:4px;display:block}
+.ach{display:flex;align-items:center;gap:10px;text-align:left;background:#fff9;border-radius:12px;padding:8px 12px;margin:6px 0;font-weight:800;font-size:14px}
+.ach small{display:block;font-weight:600;opacity:.7}
+.ach .ic{font-size:26px}
+.ach.locked{opacity:.45;filter:grayscale(1)}
+#toast{position:absolute;left:50%;top:16%;transform:translateX(-50%) scale(.8);background:#000c;border:2px solid #ffd23e;color:#ffd23e;font-weight:900;font-size:20px;padding:10px 22px;border-radius:999px;opacity:0;pointer-events:none;z-index:30;transition:.2s;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+.stars{font-size:44px;letter-spacing:6px;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="pill">🪙<span id="coins">0</span></div>
+    <div class="pill" id="lvlPill">📦 <span id="lvlTxt">1</span></div>
+    <button class="iconbtn" id="soundBtn" title="sound">🔊</button>
+    <button class="iconbtn" id="menuBtn" title="menu">☰</button>
+  </div>
+  <div id="orders"></div>
+  <canvas id="cv"></canvas>
+  <div id="props"></div>
+  <div id="modes"></div>
+  <div id="toast"></div>
+  <div class="overlay" id="ovl"><div class="panel" id="panel"></div></div>
+</div>
+<script>
+'use strict';
+/* CrazyGames 打包时把 FORCE_EN 改 true（或 URL 加 ?cg=1）即强制英文 */
+const FORCE_EN=false;
+/*LOGIC-START*/
+/* ===== 纯逻辑层（Node 机器人可直接跑） ===== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const WILD=-1,BOMB=-2;
+function levelParams(level){
+  const colors=level<=5?3:level<=15?4:level<=60?5:level<=100?6:7;
+  const cols=level<=10?5:level<=40?6:7;
+  const triples=Math.min(9,4+Math.floor((level-1)/13));
+  const jam=level<=2?0.03:Math.min(0.38,0.12+level*0.0025);           // 交错堵塞度
+  const layers=Math.ceil(triples*3/cols);           // 2→5
+  return{level,colors,cols,triples,jam,layers,
+    frozen:level>=8?Math.min(6,1+Math.floor(level/15)):0,
+    locks:level>=18?Math.min(5,1+Math.floor((level-18)/18)):0,
+    bombs:level>=30?Math.min(3,1+Math.floor((level-30)/30)):0,
+    wilds:level>=45?Math.min(3,1+Math.floor((level-45)/25)):0};
+}
+function genSequence(rng,p){
+  // 每色数量为 3 的倍数；贪心构造一条必胜拾取序列（托盘永不塞满）
+  const counts=new Array(p.colors).fill(3);let left=p.triples-p.colors;
+  while(left>0){counts[Math.floor(rng()*p.colors)]+=3;left--}
+  const rem=counts.slice(),tray=new Array(p.colors).fill(0);let occ=0;
+  const seq=[];const shipBefore=[];const completes=[];let ships=0;const total=p.triples*3;
+  for(let step=0;step<total;step++){
+    let best=-1,bestScore=-1e9;
+    for(let c=0;c<p.colors;c++){
+      if(!rem[c])continue;
+      const completes=tray[c]===2;
+      if(occ===4&&!completes)continue;             // 塞满前必须打包
+      const singles=tray.filter(x=>x===1).length;
+      if(occ===3&&singles===3&&tray[c]===0)continue; // 防 4 单色死局
+      let s=rng()*1.2;
+      if(completes)s+=(1-p.jam)*6-p.jam*1.5;        // 易关爱打包，难关拖延第三个
+      else if(tray[c]===1)s+=p.jam*2.2;
+      else s+=p.jam*3.4;                            // 难关爱开新色占格
+      if(occ>=3&&completes)s+=3;                    // 危险时解围
+      if(s>bestScore){bestScore=s;best=c}
+    }
+    if(best<0)return null;
+    seq.push(best);shipBefore.push(ships);completes.push(tray[best]===2?best:-1);rem[best]--;
+    if(tray[best]===2){tray[best]=0;occ-=2;ships++}else{tray[best]++;occ++}
+  }
+  return{seq,counts,shipBefore,completes};
+}
+function genLevel(seed,p){
+  for(let attempt=0;attempt<80;attempt++){
+    if(attempt>0&&attempt%16===0)p={...p,jam:Math.max(0.05,p.jam-0.12)}; // 验不过就降堵塞重试
+    const rng=mulberry32((seed+attempt*7919)>>>0);
+    const g=genSequence(rng,p);if(!g)continue;
+    const stacks=Array.from({length:p.cols},()=>[]);
+    const cap=Math.ceil(g.seq.length/p.cols)+1;
+    // 前 cols 个各占一列（开局顶层多样），其余随机列（保序=必胜序列仍可走）
+    const order=[...Array(p.cols).keys()];
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+    g.seq.forEach((c,i)=>{
+      let col;
+      if(i<p.cols)col=order[i];
+      else{const open=stacks.map((s,k)=>s.length<cap?k:-1).filter(k=>k>=0);
+        col=open[Math.floor(rng()*open.length)]}
+      stacks[col].push({c,sp:null,lockNeed:0,id:0,seq:i,shipBefore:g.shipBefore[i],completes:g.completes[i]});
+    });
+    // 特殊箱：冰冻/锁保留颜色；万能替换一箱（求解器验）；炸弹额外插入
+    const flat=stacks.flat();
+    const pickN=(n,filter)=>{const pool=flat.filter(filter);const out=[];
+      while(out.length<n&&pool.length){out.push(pool.splice(Math.floor(rng()*pool.length),1)[0])}return out};
+    pickN(p.frozen,b=>!b.sp).forEach(b=>b.sp='frozen');
+    const lockNeed=p.level>=60?2:1;
+    pickN(p.locks,b=>!b.sp&&b.shipBefore>=lockNeed&&stacks.some(s=>s.indexOf(b)>=1))
+      .forEach(b=>{b.sp='lock';b.lockNeed=lockNeed});
+    pickN(p.wilds,b=>!b.sp&&b.completes===b.c).forEach(b=>{b.c=WILD;b.sp='wild'});
+    for(let i=0;i<p.bombs;i++){
+      const col=Math.floor(rng()*p.cols),st=stacks[col];
+      const pos=1+Math.floor(rng()*Math.max(1,st.length-1));
+      st.splice(pos,0,{c:BOMB,sp:'bomb',lockNeed:0,id:0,seq:999,shipBefore:99});
+    }
+    flat.forEach((b,i)=>b.id=i);stacks.flat().forEach((b,i)=>b.id=i);
+    // 订单：3 单，颜色取本关实际有的
+    const present=[...new Set(g.seq)];
+    for(let i=present.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[present[i],present[j]]=[present[j],present[i]]}
+    const orders=[];
+    for(let i=0;i<3;i++){const c=present[i%present.length];
+      orders.push({c,need:1+(rng()<0.35&&p.level>10?1:0),got:0})}
+    const lvl={stacks,orders,params:p,seed};
+    if(solve(lvl,5,3000))return lvl;             // 求解器验证可解才入库
+  }
+  return null;
+}
+/* 状态机：state={stacks,idx[],tray[],shipments,cap} */
+function newState(lvl,cap){return{stacks:lvl.stacks,idx:lvl.stacks.map(()=>0),tray:[],shipments:0,cap:cap||5,picks:0,cleared:[]}}
+function topBox(st,col){const s=st.stacks[col];
+  while(st.idx[col]<s.length&&s[st.idx[col]].c>=0&&st.cleared.includes(s[st.idx[col]].c))st.idx[col]++;
+  return st.idx[col]<s.length?s[st.idx[col]]:null}
+function clickable(st,col){const b=topBox(st,col);if(!b)return false;
+  if(b.sp==='lock'&&st.shipments<b.lockNeed)return false;return true}
+function remaining(st){let n=0;st.stacks.forEach((s,i)=>{for(let k=st.idx[i];k<s.length;k++)
+  if(!(s[k].c>=0&&st.cleared.includes(s[k].c)))n++});return n}
+/* 拾取一列顶箱，返回事件 {shipped:color|null,bombCleared:n,win,fail}；非法返回 null */
+function applyPick(st,col){
+  if(!clickable(st,col))return null;
+  const b=topBox(st,col);st.idx[col]++;st.picks++;
+  const ev={box:b,shipped:null,bombCleared:0,win:false,fail:false,trayBefore:st.tray.length};
+  if(b.c===BOMB){
+    const cnt={};st.tray.forEach(c=>{if(c>=0)cnt[c]=(cnt[c]||0)+1});
+    let mc=-1,mn=0;for(const k in cnt)if(cnt[k]>mn){mn=cnt[k];mc=+k}
+    if(mc>=0){ev.bombCleared=st.tray.filter(c=>c===mc).length;
+      st.tray=st.tray.filter(c=>c!==mc);st.cleared.push(mc);
+      st.shipments++;ev.shipped=mc}
+  }else{
+    st.tray.push(b.c);
+    const cnt={};let wild=0;
+    st.tray.forEach(c=>{if(c===WILD)wild++;else cnt[c]=(cnt[c]||0)+1});
+    let shipC=null;
+    for(const k in cnt)if(cnt[k]>=3){shipC=+k;break}
+    if(shipC===null)for(const k in cnt)if(cnt[k]===2&&wild>=1){shipC=+k;break}
+    if(shipC===null&&wild>=3)shipC=WILD;
+    if(shipC!==null){
+      let need=3;const keep=[];
+      for(const c of st.tray){
+        if(need>0&&(c===shipC||(shipC!==WILD&&c===WILD&&cnt[shipC]<3))){need--;if(c>=0)cnt[c]--}
+        else keep.push(c);
+      }
+      st.tray=keep;st.shipments++;ev.shipped=shipC;
+    }
+  }
+  if(remaining(st)===0&&st.tray.length===0)ev.win=true;
+  else if(st.tray.length>=st.cap)ev.fail=true;
+  else if(remaining(st)>0&&!st.stacks.some((_,i)=>clickable(st,i)))ev.fail=true; // 全锁死
+  return ev;
+}
+function cloneState(st){return{stacks:st.stacks,idx:st.idx.slice(),tray:st.tray.slice(),
+  shipments:st.shipments,cap:st.cap,picks:st.picks,cleared:st.cleared.slice()}}
+/* DFS 求解器（启发式排序+死局记忆+颜色可行性剪枝），返回解或 null */
+function solve(lvl,cap,nodeCap){
+  const st=newState(lvl,cap);const dead=new Set();let nodes=0;const path=[];
+  const maxC=8;
+  const suffix=lvl.stacks.map(s2=>{const arr=[new Array(maxC+2).fill(0)];
+    for(let k=s2.length-1;k>=0;k--){const prev=arr[0].slice();
+      prev[s2[k].c===WILD?maxC:s2[k].c]++;arr.unshift(prev)}return arr});
+  function feasible(){
+    const cnt={};let trayWild=0;
+    st.tray.forEach(c=>{if(c===WILD)trayWild++;else cnt[c]=(cnt[c]||0)+1});
+    let boardWild=0;
+    for(let i=0;i<st.stacks.length;i++)boardWild+=suffix[i][st.idx[i]][maxC];
+    for(const k in cnt){
+      const need=(3-cnt[k]%3)%3;if(!need)continue;
+      let onBoard=0;
+      for(let i=0;i<st.stacks.length;i++)onBoard+=suffix[i][st.idx[i]][+k];
+      if(onBoard+boardWild+trayWild<need)return false;
+    }
+    return true;
+  }
+  function dfs(){
+    if(remaining(st)===0&&st.tray.length===0)return true;
+    if(++nodes>nodeCap)return false;
+    const key=st.idx.join(',')+'|'+st.tray.slice().sort().join(',')+'|'+Math.min(st.shipments,2)+'|'+st.cleared.slice().sort().join(',');
+    if(dead.has(key))return false;
+    if(!feasible()){dead.add(key);return false}
+    // 托盘 4 单色 = 下一步必死（除非顶层有炸弹/万能），直接剪
+    const tc2={};st.tray.forEach(c=>{if(c>=0)tc2[c]=(tc2[c]||0)+1});
+    const singles=Object.values(tc2).filter(v=>v===1).length;
+    if(st.tray.length>=4&&singles>=4){
+      const rescue=st.stacks.some((_,i)=>clickable(st,i)&&topBox(st,i).c<0);
+      if(!rescue){dead.add(key);return false}
+    }
+    const moves=[];
+    for(let i=0;i<st.stacks.length;i++){
+      if(!clickable(st,i))continue;
+      const b=topBox(st,i);const tc=st.tray.filter(c=>c===b.c).length;
+      // 沿构造序列严格引导（必胜路径），打包优先作次序
+      let sc=-(b.seq===undefined?500:b.seq)*10+(tc===2?5:tc===1?2:0);
+      // 揭开的下一箱若能接上托盘，加分
+      const nb=st.stacks[i][st.idx[i]+1];
+      if(nb&&st.tray.includes(nb.c))sc+=18;
+      if(st.tray.length>=cap-1&&tc<2&&b.c!==BOMB&&b.c!==WILD)sc-=200;
+      moves.push([sc,i]);
+    }
+    moves.sort((a,b)=>b[0]-a[0]);
+    for(const[,col]of moves){
+      const snap=cloneState(st);const ev=applyPick(st,col);
+      if(ev&&!ev.fail){path.push(col);if(dfs())return true;path.pop()}
+      Object.assign(st,snap);
+      if(nodes>nodeCap)return false;
+    }
+    dead.add(key);return false;
+  }
+  return dfs()?path.slice():null;
+}
+/* 机器人三打法 */
+function botPlay(lvl,style,rng){
+  const st=newState(lvl,5);let guard=0;
+  while(guard++<500){
+    const cols=st.stacks.map((_,i)=>i).filter(i=>clickable(st,i));
+    if(!cols.length)return{win:false,picks:st.picks};
+    let col;
+    if(style==='random')col=cols[Math.floor(rng()*cols.length)];
+    else if(style==='greedy'){
+      let bs=-1e9;col=cols[0];
+      for(const i of cols){const b=topBox(st,i);
+        const tc=st.tray.filter(c=>c===b.c).length;
+        let s=tc===2?100:tc===1?40:b.c<0?50:10+rng()*5;
+        if(st.tray.length>=4&&tc<2)s-=200;
+        if(s>bs){bs=s;col=i}}
+    }else{ /* smart: 候选步各推演一遍贪心后续，选结局最好的 */
+      let bs=-1e18;col=cols[0];
+      for(const i of cols){
+        const s1=cloneState(st);const e1=applyPick(s1,i);
+        if(!e1||e1.fail)continue;
+        if(e1.win){col=i;bs=1e18;break}
+        let guard2=0,dead=false;
+        while(guard2++<200){
+          const cs=s1.stacks.map((_,k)=>k).filter(k=>clickable(s1,k));
+          if(!cs.length){dead=true;break}
+          let bc=cs[0],bsc=-1e9;
+          for(const k of cs){const b=topBox(s1,k);
+            const tc=s1.tray.filter(c=>c===b.c).length;
+            let sc=tc===2?100:tc===1?40:b.c<0?50:10;
+            if(s1.tray.length>=4&&tc<2)sc-=200;
+            if(sc>bsc){bsc=sc;bc=k}}
+          const e2=applyPick(s1,bc);
+          if(!e2||e2.fail){dead=true;break}
+          if(e2.win)break;
+        }
+        const score=(dead?0:100000)+s1.shipments*1000-remaining(s1)*10-s1.tray.length*30;
+        if(score>bs){bs=score;col=i}
+      }
+    }
+    const ev=applyPick(st,col);
+    if(!ev)return{win:false,picks:st.picks};
+    if(ev.win)return{win:true,picks:st.picks};
+    if(ev.fail)return{win:false,picks:st.picks};
+  }
+  return{win:false,picks:st.picks};
+}
+if(typeof module!=='undefined'&&module.exports)
+  module.exports={mulberry32,levelParams,genLevel,solve,botPlay,newState,applyPick,clickable,topBox,remaining,WILD,BOMB};
+/*LOGIC-END*/
+/* ===== 表现层 ===== */
+const $=id=>document.getElementById(id);
+const qs=new URLSearchParams(location.search);
+const LANG=(FORCE_EN||qs.get('cg')==='1')?'en':(qs.get('lang')||localStorage.getItem('sjs-lang')||'zh');
+const T={
+ zh:{level:'第{n}关',daily:'每日',endless:'无尽',levels:'关卡',skins:'皮肤',ach:'成就',menu:'菜单',
+  undo:'撤销',shuffle:'洗牌',wild:'万能箱',win:'清仓成功！',fail:'货架塞满了！',next:'下一关',retry:'再来一次',
+  reviveSlot:'+1暂存格',reviveClear:'清掉一色续命',shareRevive:'分享续命',freeRevive:'免费续命（今日1次）',
+  coinRevive:'🪙100 续命',giveUp:'放弃本关',wave:'第{n}波',score:'发货 {n}',best:'最佳 {n}',
+  combo:'连锁 ×{n}',rescue:'清仓爆发！',orderDone:'订单完成 +{n}🪙',dailyDone:'每日挑战完成！',dailyAgain:'今日已完成，明天再来',
+  locked:'未解锁',equip:'使用中',buy:'🪙{n}',notEnough:'金币不够',shared:'已分享，续命成功！',copied:'链接已复制，续命成功！',
+  lang:'English',sound:'音效',restart:'重开本关',home:'继续闯关',streak:'连签 {n} 天',propFree:'免费 ×{n}',
+  achT:'成就 {a}/{b}',skinT:'货箱皮肤 {a}/{b}',endlessOver:'无尽结束',newBest:'新纪录！',tapHint:'点最外层货箱',
+  failSub:'暂存架塞满 · 差一点就清仓了',winSub:'用时 {t} 秒 · 发货 {n} 单',doubleCoin:'分享双倍金币 +{n}🪙'},
+ en:{level:'Level {n}',daily:'Daily',endless:'Endless',levels:'Levels',skins:'Skins',ach:'Awards',menu:'Menu',
+  undo:'Undo',shuffle:'Shuffle',wild:'Wild Box',win:'Shelf Cleared!',fail:'Shelf Jammed!',next:'Next Level',retry:'Retry',
+  reviveSlot:'Revive: +1 Slot',reviveClear:'Revive: Clear a Color',shareRevive:'Share to Revive',freeRevive:'Free Revive (1/day)',
+  coinRevive:'🪙100 Revive',giveUp:'Give Up',wave:'Wave {n}',score:'Shipped {n}',best:'Best {n}',
+  combo:'Combo ×{n}',rescue:'JAM BURST!',orderDone:'Order done +{n}🪙',dailyDone:'Daily cleared!',dailyAgain:'Done today — back tomorrow',
+  locked:'Locked',equip:'Equipped',buy:'🪙{n}',notEnough:'Not enough coins',shared:'Shared — revived!',copied:'Link copied — revived!',
+  lang:'中文',sound:'Sound',restart:'Restart',home:'Keep Playing',streak:'{n}-day streak',propFree:'Free ×{n}',
+  achT:'Awards {a}/{b}',skinT:'Box Skins {a}/{b}',endlessOver:'Endless Over',newBest:'New Best!',tapHint:'Tap the front boxes',
+  failSub:'Tray full — so close!',winSub:'{t}s · {n} shipments',doubleCoin:'Share for double coins +{n}🪙'}};
+const t=(k,v)=>{let s=T[LANG][k]||k;if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+/* 皮肤：8 色板 × 3 花纹 = 24 */
+const PALETTES=[
+ ['#ef476f','#ffd166','#06d6a0','#118ab2','#9b5de5','#f15bb5','#00bbf9'],
+ ['#ff595e','#ffca3a','#8ac926','#1982c4','#6a4c93','#ff924c','#2ec4b6'],
+ ['#e63946','#f4a261','#2a9d8f','#264653','#e9c46a','#9d4edd','#43aa8b'],
+ ['#ff70a6','#ffd670','#70d6ff','#e9ff70','#ff9770','#b388ff','#69f0ae'],
+ ['#d90429','#ffb703','#38b000','#4361ee','#7209b7','#fb8500','#00b4d8'],
+ ['#f72585','#ffd60a','#80ed99','#4cc9f0','#b5179e','#ff8500','#06ffa5'],
+ ['#c1121f','#dda15e','#606c38','#283618','#bc6c25','#7f4f24','#40916c'],
+ ['#ff006e','#ffbe0b','#3a86ff','#8338ec','#06d6a0','#fb5607','#00f5d4']];
+const SKIN_NAMES={zh:['经典','糖果','复古','霓虹','宝石','派对','森林','电光'],en:['Classic','Candy','Retro','Neon','Gem','Party','Forest','Volt']};
+const PATTERNS=['plain','stripe','dot'];
+const GLYPHS=['●','▲','■','◆','★','♥','⬟'];
+/* 成就 20 */
+const ACH=[
+ ['first_ship','📦',{zh:'首次发货',en:'First Shipment'},s=>s.shipped>=1],
+ ['ship50','🚚',{zh:'发货50单',en:'Ship 50'},s=>s.shipped>=50],
+ ['ship200','🏭',{zh:'发货200单',en:'Ship 200'},s=>s.shipped>=200],
+ ['ship500','🌍',{zh:'发货500单',en:'Ship 500'},s=>s.shipped>=500],
+ ['lv10','🪜',{zh:'通关第10关',en:'Clear Lv.10'},s=>s.maxLevel>10],
+ ['lv30','🧗',{zh:'通关第30关',en:'Clear Lv.30'},s=>s.maxLevel>30],
+ ['lv60','🏔️',{zh:'通关第60关',en:'Clear Lv.60'},s=>s.maxLevel>60],
+ ['lv120','👑',{zh:'通关全部120关',en:'Clear all 120'},s=>s.maxLevel>120],
+ ['combo2','🔥',{zh:'2连锁',en:'2-Combo'},s=>s.bestCombo>=2],
+ ['combo3','💥',{zh:'3连锁',en:'3-Combo'},s=>s.bestCombo>=3],
+ ['combo5','🌋',{zh:'5连锁',en:'5-Combo'},s=>s.bestCombo>=5],
+ ['rescue1','🆘',{zh:'首次清仓爆发',en:'First Jam Burst'},s=>s.rescues>=1],
+ ['rescue10','🦸',{zh:'清仓爆发10次',en:'10 Jam Bursts'},s=>s.rescues>=10],
+ ['order20','🧾',{zh:'完成20个订单',en:'20 Orders'},s=>s.orders>=20],
+ ['order100','📋',{zh:'完成100个订单',en:'100 Orders'},s=>s.orders>=100],
+ ['daily1','📅',{zh:'完成每日挑战',en:'Daily Clear'},s=>s.dailies>=1],
+ ['daily7','🗓️',{zh:'每日挑战7次',en:'7 Dailies'},s=>s.dailies>=7],
+ ['endless10','♾️',{zh:'无尽发货10单',en:'Endless 10'},s=>s.endlessBest>=10],
+ ['endless25','🌀',{zh:'无尽发货25单',en:'Endless 25'},s=>s.endlessBest>=25],
+ ['rich','💰',{zh:'持有1000金币',en:'Hold 1000 Coins'},s=>s.coins>=1000]];
+/* 存档 */
+const SAVE_KEY='shelf-jam-sort-save-v1';
+let S={coins:120,level:1,maxLevel:1,stars:{},props:{undo:3,shuffle:2,wild:1},
+ skin:0,skinsOwned:[0],ach:[],sound:true,stats:{shipped:0,orders:0,bestCombo:0,rescues:0,dailies:0,endlessBest:0},
+ dailyDate:'',dailyStreak:0,freeReviveDate:'',firstDay:'',seen:false};
+try{const raw=localStorage.getItem(SAVE_KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+/* 埋点：lab-logs Supabase，测试流量排除 */
+const TELEMETRY_ON=!(qs.get('test')==='1'||/localhost|127\.0\.0\.1/.test(location.hostname)||location.protocol==='file:'||/bot|crawl|headless/i.test(navigator.userAgent));
+const SB_URL='https://hrqlyfsvhjvggnwksbbs.supabase.co/rest/v1/site_requests';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhycWx5ZnN2aGp2Z2dud2tzYmJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MjAxMTUsImV4cCI6MjExMjQ5NjExNX0.AEoTOytPuABEEOxeNewt5uNFExSm9HxKrExr49FlKE4';
+let deviceId=localStorage.getItem('sjs-device');
+if(!deviceId){deviceId='d-'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);try{localStorage.setItem('sjs-device',deviceId)}catch(e){}}
+const tQueue=[];let tTimer=0;
+function track(ev,data){
+  if(!TELEMETRY_ON)return;
+  tQueue.push({ev,ts:Date.now(),data:data||{}});
+  if(!tTimer)tTimer=setTimeout(flushTrack,4000);
+}
+function flushTrack(){
+  tTimer=0;const batch=tQueue.splice(0,tQueue.length);
+  batch.forEach(q=>{
+    fetch(SB_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SB_KEY,
+      Authorization:'Bearer '+SB_KEY,Prefer:'return=minimal'},
+      body:JSON.stringify({site:'shelf-jam-sort',path:'/telemetry/'+q.ev,
+        referer:JSON.stringify({ts:q.ts,deviceId,version:'0.1.0',lang:LANG,...q.data}).slice(0,500),
+        user_agent:navigator.userAgent})}).catch(()=>{});
+  });
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushTrack()});
+/* 音效：WebAudio 程序合成，分级 */
+let AC=null;
+function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();return AC}
+function tone(f,dur,type,vol,delay,slide){
+  if(!S.sound)return;const ac=audio();if(!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+(delay||0);
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t0);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,t0+dur);
+  g.gain.setValueAtTime(vol||0.15,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+dur+0.02);
+}
+const sfx={
+  pick:n=>tone(380+n*70,0.09,'triangle',0.14,0,520+n*80),
+  crack:()=>{tone(900,0.06,'square',0.06);tone(620,0.08,'square',0.05,0.05)},
+  denied:()=>tone(160,0.15,'sawtooth',0.08,0,110),
+  ship:combo=>{const base=523*Math.pow(1.059,Math.min(combo,8));
+    [0,4,7].forEach((s,i)=>tone(base*Math.pow(1.059,s),0.16,'triangle',0.16,i*0.06))},
+  rescue:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,0.22,'triangle',0.18,i*0.07))},
+  coin:()=>{tone(1319,0.09,'square',0.07);tone(1760,0.16,'square',0.07,0.07)},
+  bomb:()=>tone(120,0.4,'sawtooth',0.2,0,40),
+  fail:()=>[392,330,262].forEach((f,i)=>tone(f,0.28,'triangle',0.15,i*0.16)),
+  win:()=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,0.24,'triangle',0.17,i*0.11)),
+  click:()=>tone(700,0.05,'triangle',0.08)};
+function buzz(ms){if(navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
+/* ===== 游戏状态 ===== */
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);
+  W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+window.addEventListener('resize',resize);
+let mode='level';           // level | daily | endless
+let curLevel=S.level,wave=1,endlessScore=0;
+let lvl=null,st=null,orders=[],history=[],cracked=new Set();
+let combo=0,lastShipAt=0,levelStartAt=0,revivesUsed=0,over=false,animating=false,panelDone=false;
+let particles=[],floaters=[],flyers=[],shake=0,banner=null,lastActionAt=Date.now(),hintCol=-1;
+let trayCap=5;
+const todayStr=()=>new Date().toISOString().slice(0,10);
+function seedFor(level){return (level*2654435761)>>>0}
+function startLevel(level,m){
+  mode=m||'level';curLevel=level;
+  let p;
+  if(mode==='daily'){p={...levelParams(35),level:35};
+    lvl=genLevel(parseInt(todayStr().replace(/-/g,''),10),p)}
+  else if(mode==='endless'){const lv=Math.min(120,12+wave*6);p=levelParams(lv);
+    lvl=genLevel((Date.now()%100000000)+wave*977,p)}
+  else lvl=genLevel(seedFor(level),levelParams(level));
+  if(!lvl)lvl=genLevel(seedFor(level)+42,levelParams(Math.max(1,level-5))); // 兜底降难
+  trayCap=5;st=newState(lvl,trayCap);orders=lvl.orders.map(o=>({...o}));
+  history=[];cracked=new Set();combo=0;revivesUsed=0;over=false;animating=false;panelDone=false;
+  particles=[];floaters=[];flyers=[];banner=null;levelStartAt=Date.now();lastActionAt=Date.now();
+  hintCol=bestHint();
+  renderHUD();renderOrders();renderProps();hidePanel();
+  track('level_start',{mode,level:mode==='level'?level:wave});
+}
+function bestHint(){
+  if(!st)return -1;let bs=-1e9,bc=-1;
+  for(let i=0;i<st.stacks.length;i++){if(!clickable(st,i))continue;
+    const b=topBox(st,i);const tc=st.tray.filter(c=>c===b.c).length;
+    const topsSame=st.stacks.filter((_,k)=>{const tb=topBox(st,k);return tb&&tb.c===b.c}).length;
+    const s=(tc===2?100:tc===1?40:b.c<0?50:10)+topsSame*6;
+    if(s>bs){bs=s;bc=i}}
+  return bc;
+}
+function palette(){return PALETTES[Math.floor(S.skin/3)]}
+function pattern(){return PATTERNS[S.skin%3]}
+/* ===== 布局 ===== */
+function layout(){
+  const cols=st?st.stacks.length:5;
+  const pad=14,gap=8;
+  const bw=(W-pad*2-gap*(cols-1))/cols;
+  const trayH=Math.min(92,H*0.17);
+  const boardTop=18,boardH=H-trayH-46;
+  const bh=Math.min(bw*1.38,boardH/2.2);
+  return{cols,pad,gap,bw,bh,boardTop,boardH,trayY:H-trayH-8,trayH,
+    colX:i=>pad+i*(bw+gap),boxY:boardTop+boardH-bh-64};
+}
+function traySlotX(i){const L=layout();const tw=Math.min(64,(W-40)/Math.max(trayCap,5));
+  const total=tw*trayCap+(trayCap-1)*6;return{x:(W-total)/2+i*(tw+6),w:tw}}
+/* ===== 绘制 ===== */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);
+  const r=Math.min(255,((n>>16)&255)*f),g=Math.min(255,((n>>8)&255)*f),b=Math.min(255,(n&255)*f);
+  return`rgb(${r|0},${g|0},${b|0})`}
+function drawBox(x,y,w,h,box,opts){
+  opts=opts||{};const pal=palette();
+  let col=box.c===WILD?'#f5f5f5':box.c===BOMB?'#333':pal[box.c%7];
+  if(opts.dim)col=shade(col.startsWith('#')?col:'#888888',0.55);
+  ctx.save();
+  if(opts.alpha!==undefined)ctx.globalAlpha=opts.alpha;
+  ctx.fillStyle='#0005';rr(x+2,y+4,w,h,10);ctx.fill();
+  const grad=ctx.createLinearGradient(x,y,x,y+h);
+  grad.addColorStop(0,col.startsWith('#')?shade(col,1.18):col);
+  grad.addColorStop(1,col.startsWith('#')?shade(col,0.82):col);
+  ctx.fillStyle=grad;rr(x,y,w,h,10);ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle='#00000038';ctx.stroke();
+  // 胶带十字
+  ctx.fillStyle='#ffffff38';
+  ctx.fillRect(x+w*0.42,y+2,w*0.16,h-4);ctx.fillRect(x+2,y+h*0.42,w-4,h*0.16);
+  // 花纹
+  if(pattern()==='stripe'&&box.c>=0){ctx.fillStyle='#ffffff2e';
+    for(let i=-1;i<4;i++)ctx.fillRect(x+i*w*0.34,y,w*0.15,h)}
+  if(pattern()==='dot'&&box.c>=0){ctx.fillStyle='#ffffff40';
+    [[.25,.25],[.75,.25],[.5,.55],[.25,.8],[.75,.8]].forEach(([a,b])=>{
+      ctx.beginPath();ctx.arc(x+w*a,y+h*b,w*0.07,0,7);ctx.fill()})}
+  // 图标
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const fs=Math.min(w,h)*0.52;
+  ctx.font=`900 ${fs}px sans-serif`;
+  if(box.c===WILD){ctx.fillStyle='#e63946';ctx.fillText('★',x+w/2,y+h/2)}
+  else if(box.c===BOMB){ctx.font=`${fs*1.15}px sans-serif`;ctx.fillText('💣',x+w/2,y+h/2)}
+  else{ctx.fillStyle='#ffffffd9';ctx.fillText(GLYPHS[box.c%7],x+w/2,y+h/2+1)}
+  if(box.sp==='frozen'&&!cracked.has(box.id)){
+    ctx.fillStyle='#bfe9ff99';rr(x,y,w,h,10);ctx.fill();
+    ctx.font=`${fs*0.9}px sans-serif`;ctx.fillText('❄️',x+w/2,y+h/2)}
+  if(box.sp==='lock'&&st&&st.shipments<box.lockNeed){
+    ctx.fillStyle='#0007';rr(x,y,w,h,10);ctx.fill();
+    ctx.font=`${fs}px sans-serif`;ctx.fillText('🔒',x+w/2,y+h/2);
+    ctx.fillStyle='#ffd23e';ctx.font=`900 ${fs*0.5}px sans-serif`;
+    ctx.fillText('🚚×'+(box.lockNeed-st.shipments),x+w/2,y+h-13)}
+  if(opts.glow){ctx.lineWidth=4;ctx.strokeStyle=`rgba(255,210,62,${0.6+0.4*Math.sin(Date.now()/160)})`;
+    rr(x-3,y-3,w+6,h+6,13);ctx.stroke()}
+  ctx.restore();
+}
+function draw(){
+  if(!st){requestAnimationFrame(draw);return}
+  const L=layout();ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);shake*=0.85;if(shake<0.4)shake=0}
+  // 货架背景
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#8a5a30');bg.addColorStop(0.7,'#6e4423');bg.addColorStop(1,'#59351a');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ffffff10';
+  for(let i=0;i<6;i++)ctx.fillRect(0,L.boardTop+i*(L.boardH/5),W,3);
+  // 仓库背景：吊灯光晕 + 远景货箱 + 招牌
+  [0.22,0.5,0.78].forEach(fx=>{
+    const g2=ctx.createRadialGradient(W*fx,26,4,W*fx,26,120);
+    g2.addColorStop(0,'rgba(255,214,120,0.5)');g2.addColorStop(1,'rgba(255,214,120,0)');
+    ctx.fillStyle=g2;ctx.beginPath();ctx.arc(W*fx,26,120,0,7);ctx.fill();
+    ctx.fillStyle='#3d2210';ctx.fillRect(W*fx-1,0,2,20);
+    ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText('💡',W*fx,40);
+  });
+  ctx.globalAlpha=0.16;ctx.font='54px sans-serif';
+  ctx.fillText('📦',W*0.13,L.boardTop+96);ctx.fillText('📦',W*0.87,L.boardTop+118);
+  ctx.fillText('🧺',W*0.85,L.boardTop+190);ctx.fillText('🛒',W*0.12,L.boardTop+196);
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#00000055';rr(W/2-118,L.boardTop+34,236,44,14);ctx.fill();
+  ctx.strokeStyle='#ffb84d88';ctx.lineWidth=2;rr(W/2-118,L.boardTop+34,236,44,14);ctx.stroke();
+  ctx.fillStyle='#ffd9a0';ctx.font='900 21px sans-serif';ctx.textAlign='center';
+  ctx.fillText('📦 '+(LANG==='zh'?'货架大堵塞':'SHELF JAM SORT')+' 🚚',W/2,L.boardTop+63);
+  const idle=Date.now()-lastActionAt>5000;
+  const showHint=!over&&(idle||(!S.seen&&st.picks<3));
+  // 列
+  for(let i=0;i<L.cols;i++){
+    const x=L.colX(i),stack=st.stacks[i],idx=st.idx[i];
+    // 货架立柱与底板
+    ctx.fillStyle='#4a2a12';rr(x-4,L.boxY-138,L.bw+8,L.bh+152,10);ctx.fill();
+    ctx.fillStyle='#7a4a26';rr(x-4,L.boxY+L.bh+6,L.bw+8,14,5);ctx.fill();
+    const vis=stack.slice(idx).filter(b=>!(b.c>=0&&st.cleared.includes(b.c)));
+    const depth=vis.length;
+    // 深层箱露头（最多画 4 层）
+    for(let d=Math.min(depth,5)-1;d>=1;d--){
+      const b=vis[d];const off=d*26,sc=1-d*0.04;
+      const w=L.bw*sc,h=L.bh*sc;
+      drawBox(x+(L.bw-w)/2,L.boxY-off-(L.bh-h),w,h,b,{dim:true,alpha:0.92});
+    }
+    if(depth>0){
+      const b=vis[0];
+      const bounce=banner&&banner.bounce?Math.abs(Math.sin(Date.now()/90+i))*7:0;
+      drawBox(x,L.boxY-bounce,L.bw,L.bh,b,{glow:showHint&&i===hintCol});
+      if(depth>1){ctx.fillStyle='#000a';rr(x+L.bw-30,L.boxY-14,30,20,9);ctx.fill();
+        ctx.fillStyle='#ffd23e';ctx.font='900 13px sans-serif';ctx.textAlign='center';
+        ctx.fillText('×'+depth,x+L.bw-15,L.boxY-3)}
+      if(showHint&&i===hintCol){
+        const hy=L.boxY+L.bh+16+Math.sin(Date.now()/220)*7;
+        ctx.font='38px sans-serif';ctx.textAlign='center';
+        ctx.fillText('👆',x+L.bw/2,hy+18);
+      }
+    }else{
+      ctx.strokeStyle='#ffffff30';ctx.lineWidth=3;ctx.setLineDash([7,7]);
+      rr(x,L.boxY,L.bw,L.bh,10);ctx.stroke();ctx.setLineDash([]);
+      ctx.font='26px sans-serif';ctx.textAlign='center';ctx.fillText('✅',x+L.bw/2,L.boxY+L.bh/2+9);
+    }
+  }
+  // 暂存架
+  const danger=st.tray.length>=trayCap-1;
+  ctx.fillStyle=danger&&Math.sin(Date.now()/140)>0?'#7a1f1f':'#3d2210';
+  rr(8,L.trayY-26,W-16,L.trayH+22,16);ctx.fill();
+  ctx.fillStyle=danger?'#ff8a8a':'#ffd9a0';ctx.font='900 14px sans-serif';ctx.textAlign='left';
+  ctx.fillText('🛒 '+st.tray.length+'/'+trayCap,18,L.trayY-9);
+  if(danger&&!over){ctx.textAlign='right';ctx.fillStyle='#ff6b6b';
+    ctx.fillText('⚠️',W-18,L.trayY-9)}
+  for(let i=0;i<trayCap;i++){
+    const s=traySlotX(i),y=L.trayY+2,h=L.trayH-14;
+    ctx.strokeStyle='#ffffff35';ctx.lineWidth=2.5;ctx.setLineDash([6,6]);
+    rr(s.x,y,s.w,h,10);ctx.stroke();ctx.setLineDash([]);
+    if(i<st.tray.length)drawBox(s.x,y,s.w,h,{c:st.tray[i],sp:null,id:-1});
+  }
+  // 飞行箱
+  flyers=flyers.filter(f=>f.t<1);
+  flyers.forEach(f=>{f.t+=0.045;const e=1-Math.pow(1-f.t,3);
+    const x=f.x0+(f.x1-f.x0)*e,y=f.y0+(f.y1-f.y0)*e-Math.sin(e*Math.PI)*46;
+    drawBox(x,y,f.w,f.h,f.box,{})});
+  // 粒子
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.24;p.life-=0.022;
+    ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.col;
+    if(p.star){ctx.font=p.sz+'px sans-serif';ctx.fillText('✦',p.x,p.y)}
+    else{ctx.beginPath();ctx.arc(p.x,p.y,p.sz/2,0,7);ctx.fill()}
+    ctx.globalAlpha=1});
+  // 飘字
+  floaters=floaters.filter(f=>f.life>0);
+  floaters.forEach(f=>{f.y-=1.1;f.life-=0.016;
+    ctx.globalAlpha=Math.min(1,f.life*2);ctx.fillStyle=f.col;
+    ctx.font=`900 ${f.sz}px sans-serif`;ctx.textAlign='center';
+    ctx.strokeStyle='#000a';ctx.lineWidth=4;ctx.strokeText(f.txt,f.x,f.y);
+    ctx.fillText(f.txt,f.x,f.y);ctx.globalAlpha=1});
+  // 横幅
+  if(banner&&Date.now()<banner.until){
+    const k=Math.min(1,(banner.until-Date.now())/300);
+    ctx.globalAlpha=k;ctx.fillStyle=banner.col;ctx.textAlign='center';
+    ctx.font='900 40px sans-serif';ctx.strokeStyle='#000c';ctx.lineWidth=7;
+    const y=H*0.34+Math.sin(Date.now()/120)*4;
+    ctx.strokeText(banner.txt,W/2,y);ctx.fillText(banner.txt,W/2,y);ctx.globalAlpha=1;
+  }else if(banner)banner=null;
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+function burst(x,y,n,cols,pow){
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=(0.6+Math.random())*(pow||3.4);
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2.2,life:0.7+Math.random()*0.6,
+      sz:5+Math.random()*9,col:cols[i%cols.length],star:Math.random()<0.3})}
+}
+function floater(txt,x,y,col,sz){floaters.push({txt,x,y,col:col||'#ffd23e',sz:sz||24,life:1.15})}
+function showBanner(txt,col,bounce){banner={txt,col:col||'#ffd23e',until:Date.now()+1300,bounce:!!bounce}}
+/* ===== 交互 ===== */
+function snapshot(){history.push(JSON.stringify({idx:st.idx,tray:st.tray,shipments:st.shipments,
+  picks:st.picks,orders:orders,combo,cap:trayCap,cleared:st.cleared}));if(history.length>60)history.shift()}
+function addCoins(n,x,y){
+  S.coins+=n;renderHUD();
+  if(x!==undefined)floater('+'+n+'🪙',x,y,'#ffd23e',22);
+  checkAch();save();
+}
+function pick(col){
+  if(over||animating||!st)return;
+  const b=topBox(st,col);if(!b)return;
+  lastActionAt=Date.now();audio();
+  if(b.sp==='lock'&&st.shipments<b.lockNeed){sfx.denied();shake=5;buzz(30);return}
+  if(b.sp==='frozen'&&!cracked.has(b.id)){cracked.add(b.id);sfx.crack();buzz(15);
+    const L=layout();burst(L.colX(col)+L.bw/2,L.boxY+L.bh/2,10,['#bfe9ff','#fff'],2.4);return}
+  snapshot();
+  const L=layout();const trayBefore=st.tray.length;
+  const ev=applyPick(st,col);if(!ev){history.pop();return}
+  if(!S.seen){S.seen=true;save()}
+  const slot=traySlotX(Math.min(trayBefore,trayCap-1));
+  flyers.push({x0:L.colX(col),y0:L.boxY,x1:slot.x,y1:L.trayY+2,w:L.bw,h:L.bh,box:b,t:0});
+  sfx.pick(st.tray.length);
+  if(b.c===BOMB){sfx.bomb();shake=11;buzz(90);
+    burst(W/2,L.trayY+30,42,['#ffb84d','#ff595e','#ffd23e'],5)}
+  if(ev.shipped!==null){
+    const now=Date.now();
+    combo=(now-lastShipAt<6000)?combo+1:1;lastShipAt=now;
+    S.stats.shipped++;S.stats.bestCombo=Math.max(S.stats.bestCombo,combo);
+    const rescue=trayBefore>=trayCap-1;
+    const pal=palette();const colr=ev.shipped>=0?pal[ev.shipped%7]:'#ffd23e';
+    const n=18+combo*14+(rescue?46:0);
+    burst(W/2,L.trayY+16,n,[colr,'#ffd23e','#ffffff'],rescue?5.6:3.8);
+    if(rescue){S.stats.rescues++;sfx.rescue();shake=9;buzz([40,40,80]);
+      showBanner(t('rescue'),'#ff8a3d',true)}
+    else{sfx.ship(combo);if(combo>=2)showBanner(t('combo',{n:combo}),'#ffd23e',combo>=3)}
+    let gain=(10+combo*5)*(rescue?2:1);
+    // 订单
+    const cur=orders.find(o=>o.got<o.need);
+    if(cur&&ev.shipped===cur.c){cur.got++;
+      if(cur.got>=cur.need){gain+=20;S.stats.orders++;sfx.coin();
+        floater(t('orderDone',{n:20}),W/2,L.trayY-44,'#7ed957',21);renderOrders()}}
+    addCoins(gain,W/2,L.trayY-16);
+    if(mode==='endless'){endlessScore++}
+  }
+  hintCol=bestHint();renderOrders();save();
+  if(ev.win){over=true;setTimeout(onWin,650)}
+  else if(ev.fail){over=true;setTimeout(onFail,650)}
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const L=layout();
+  if(y>L.trayY-30)return;
+  for(let i=0;i<L.cols;i++){
+    const cx=L.colX(i);
+    if(x>=cx-4&&x<=cx+L.bw+4){pick(i);return}
+  }
+});
+/* ===== 道具 ===== */
+const PROP_COST={undo:30,shuffle:40,wild:50};
+function useProp(kind){
+  if(over||!st)return;audio();lastActionAt=Date.now();
+  if(S.props[kind]<=0){
+    if(S.coins<PROP_COST[kind]){toast(t('notEnough'));sfx.denied();return}
+    S.coins-=PROP_COST[kind];
+  }else S.props[kind]--;
+  track('prop_use',{kind,mode,level:curLevel});
+  const L=layout();
+  if(kind==='undo'){
+    const snap=history.pop();
+    if(!snap){S.props.undo++;toast('—');renderProps();return}
+    const o=JSON.parse(snap);
+    st.idx=o.idx;st.tray=o.tray;st.shipments=o.shipments;st.picks=o.picks;
+    orders=o.orders;combo=o.combo;trayCap=o.cap;st.cap=trayCap;st.cleared=o.cleared||[];over=false;
+    sfx.click();renderOrders();
+  }else if(kind==='shuffle'){
+    // 洗剩余箱颜色（保数量），求解器验可解才生效
+    const rest=[];st.stacks.forEach((s,i)=>{for(let k=st.idx[i];k<s.length;k++)rest.push(s[k])});
+    const movable=rest.filter(b=>b.c>=0&&!b.sp&&!st.cleared.includes(b.c));
+    const colors=movable.map(b=>b.c);
+    let done=false;
+    for(let a=0;a<12&&!done;a++){
+      for(let i=colors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));
+        [colors[i],colors[j]]=[colors[j],colors[i]]}
+      movable.forEach((b,i)=>b.c=colors[i]);
+      const test={stacks:st.stacks.map((s,i)=>s.slice(st.idx[i]))};
+      done=!!solve(test,trayCap-st.tray.length+3,30000)||a===11;
+      // 注：托盘已有箱时近似验证，末次尝试直接生效避免道具吞掉
+    }
+    burst(W/2,L.boxY+L.bh/2,36,['#ffd23e','#fff','#7ed957'],4);sfx.rescue();shake=6;
+  }else if(kind==='wild'){
+    if(st.tray.length>=trayCap){S.props.wild++;toast('🛒 '+trayCap+'/'+trayCap);renderProps();return}
+    snapshot();
+    st.tray.push(WILD);
+    // 立即判定打包（复用逻辑：临时塞一个假列不行，手动判）
+    const cnt={};let wild=0;
+    st.tray.forEach(c=>{if(c===WILD)wild++;else cnt[c]=(cnt[c]||0)+1});
+    let shipC=null;
+    for(const k in cnt)if(cnt[k]===2&&wild>=1){shipC=+k;break}
+    if(shipC===null&&wild>=3)shipC=WILD;
+    if(shipC!==null){let need=3;const keep=[];
+      for(const c of st.tray){
+        if(need>0&&(c===shipC||(shipC!==WILD&&c===WILD))){need--}
+        else keep.push(c)}
+      st.tray=keep;st.shipments++;S.stats.shipped++;
+      combo++;lastShipAt=Date.now();sfx.ship(combo);
+      burst(W/2,L.trayY+16,34,['#ffd23e','#fff'],4.4);
+      addCoins(15,W/2,L.trayY-16);
+    }else sfx.pick(st.tray.length);
+    if(remaining(st)===0&&st.tray.length===0){over=true;setTimeout(onWin,500)}
+    else if(st.tray.length>=trayCap){over=true;setTimeout(onFail,500)}
+  }
+  hintCol=bestHint();renderHUD();renderProps();renderOrders();save();
+}
+/* ===== 胜负 / 续命 ===== */
+function starsFor(){const sec=(Date.now()-levelStartAt)/1000;
+  return sec<75?3:sec<150?2:1}
+function onWin(){
+  if(panelDone)return;panelDone=true;over=true;sfx.win();buzz([50,60,50,60,120]);
+  const cols=['#ffd23e','#ef476f','#06d6a0','#118ab2','#fff'];
+  for(let i=0;i<5;i++)setTimeout(()=>burst(W*(0.15+i*0.175),H*0.3,44,cols,5.4),i*160);
+  const sec=Math.round((Date.now()-levelStartAt)/1000);
+  track('level_complete',{mode,level:curLevel,sec,revives:revivesUsed});
+  if(mode==='endless'){
+    wave++;toast(t('wave',{n:wave}));
+    setTimeout(()=>{over=false;startLevel(curLevel,'endless')},1400);return;
+  }
+  let reward=50;
+  if(mode==='daily'){
+    const today=todayStr();
+    if(S.dailyDate!==today){
+      const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
+      S.dailyStreak=(S.dailyDate===yest)?S.dailyStreak+1:1;
+      S.dailyDate=today;S.stats.dailies++;reward=200;
+    }
+  }else{
+    const st3=starsFor();
+    S.stars[curLevel]=Math.max(S.stars[curLevel]||0,st3);
+    reward=30+st3*10;
+    if(curLevel>=S.maxLevel)S.maxLevel=Math.min(121,curLevel+1);
+    S.level=Math.min(120,curLevel+1);
+  }
+  addCoins(reward);checkAch();save();
+  setTimeout(()=>{
+    const st3=mode==='level'?starsFor():3;
+    showPanel(`<h2>${mode==='daily'?t('dailyDone'):t('win')}</h2>
+      <div class="stars">${'⭐'.repeat(st3)}${'☆'.repeat(3-st3)}</div>
+      <div class="sub">${t('winSub',{t:sec,n:st.shipments})} · +${reward}🪙</div>
+      <button class="bigbtn alt" id="dblBtn">${t('doubleCoin',{n:reward})}</button>
+      ${mode==='level'&&curLevel<120?`<button class="bigbtn" id="nextBtn">${t('next')} ▶</button>`:''}
+      <button class="bigbtn ghost" id="homeBtn">${t('home')}</button>`);
+    const nb=$('nextBtn');if(nb)nb.onclick=()=>{sfx.click();startLevel(curLevel+1)};
+    $('homeBtn').onclick=()=>{sfx.click();startLevel(S.level)};
+    $('dblBtn').onclick=async e=>{e.target.disabled=true;
+      if(await shareGame()){addCoins(reward);toast('+'+reward+'🪙');sfx.coin();track('share_double',{level:curLevel})}
+      else e.target.disabled=false};
+  },1500);
+}
+function onFail(){
+  if(panelDone)return;panelDone=true;over=true;sfx.fail();buzz(160);shake=10;
+  const sec=Math.round((Date.now()-levelStartAt)/1000);
+  track('level_fail',{mode,level:curLevel,sec,left:remaining(st),revives:revivesUsed});
+  if(mode==='endless'){
+    const isBest=endlessScore>S.stats.endlessBest;
+    if(isBest)S.stats.endlessBest=endlessScore;
+    checkAch();save();
+    setTimeout(()=>showPanel(`<h2>${t('endlessOver')}</h2>
+      <div class="stars">🚚 ${endlessScore}</div>
+      <div class="sub">${isBest?t('newBest'):t('best',{n:S.stats.endlessBest})}</div>
+      <button class="bigbtn" id="againBtn">${t('retry')}</button>
+      <button class="bigbtn ghost" id="homeBtn">${t('home')}</button>`),700);
+    setTimeout(()=>{const a=$('againBtn');if(a)a.onclick=()=>{wave=1;endlessScore=0;startLevel(1,'endless')};
+      const h=$('homeBtn');if(h)h.onclick=()=>startLevel(S.level)},750);
+    return;
+  }
+  // 失败扣币（输要疼，但不扣到负）
+  const penalty=Math.min(20,S.coins);S.coins-=penalty;renderHUD();save();
+  const freeToday=S.freeReviveDate!==todayStr();
+  setTimeout(()=>{
+    showPanel(`<h2>😱 ${t('fail')}</h2>
+      <div class="sub">${t('failSub')}${penalty?' · -'+penalty+'🪙':''}</div>
+      <button class="bigbtn" id="rvShare">📣 ${t('shareRevive')} · ${t('reviveSlot')}</button>
+      ${freeToday?`<button class="bigbtn alt" id="rvFree">🎁 ${t('freeRevive')}</button>`:''}
+      <button class="bigbtn alt" id="rvCoin">${t('coinRevive')}</button>
+      <button class="bigbtn ghost" id="rvRetry">↻ ${t('retry')}</button>
+      <button class="bigbtn ghost" id="rvGive">${t('giveUp')}</button>`,false);
+    const revive=kind=>{
+      revivesUsed++;over=false;panelDone=false;hidePanel();
+      track('revive_click',{kind,mode,level:curLevel});
+      if(kind==='slot'){trayCap++;st.cap=trayCap}
+      else{ // 清掉托盘里最多的一色（算一次发货，顺带解锁）
+        const cnt={};st.tray.forEach(c=>{if(c>=0)cnt[c]=(cnt[c]||0)+1});
+        let mc=-1,mn=0;for(const k in cnt)if(cnt[k]>mn){mn=cnt[k];mc=+k}
+        if(mc>=0)st.tray=st.tray.filter(c=>c!==mc);
+        else st.tray=st.tray.slice(2);
+        st.shipments++;
+      }
+      const L=layout();burst(W/2,L.trayY+20,50,['#7ed957','#ffd23e','#fff'],5);
+      sfx.rescue();hintCol=bestHint();lastActionAt=Date.now();save();
+    };
+    $('rvShare').onclick=async()=>{if(await shareGame()){toast(t('shared'));revive('slot')}};
+    const rf=$('rvFree');if(rf)rf.onclick=()=>{S.freeReviveDate=todayStr();revive('clear')};
+    $('rvCoin').onclick=()=>{if(S.coins<100){toast(t('notEnough'));sfx.denied();return}
+      S.coins-=100;renderHUD();revive('slot')};
+    $('rvRetry').onclick=()=>{sfx.click();startLevel(curLevel,mode)};
+    $('rvGive').onclick=()=>{sfx.click();startLevel(S.level)};
+  },750);
+}
+async function shareGame(){
+  const data={title:'Shelf Jam Sort',text:LANG==='zh'?'货架大堵塞：3个同色打包发货，你能清仓吗？':'Shelf Jam Sort — can you clear the jam?',
+    url:location.href.split('?')[0]};
+  try{
+    if(navigator.share){await navigator.share(data);return true}
+    await navigator.clipboard.writeText(data.text+' '+data.url);
+    toast(t('copied'));return true;
+  }catch(e){return false}
+}
+/* ===== HUD / 面板 ===== */
+function renderHUD(){
+  $('coins').textContent=S.coins;
+  $('lvlTxt').textContent=mode==='daily'?t('daily')+' 📅':
+    mode==='endless'?t('wave',{n:wave})+' · 🚚'+endlessScore:t('level',{n:curLevel});
+  $('soundBtn').textContent=S.sound?'🔊':'🔇';
+}
+function renderOrders(){
+  const pal=palette();const cur=orders.findIndex(o=>o.got<o.need);
+  $('orders').innerHTML=orders.map((o,i)=>
+    `<div class="order ${i===cur?'cur':''} ${o.got>=o.need?'done':''}">
+      <span class="sw" style="background:${pal[o.c%7]}">${GLYPHS[o.c%7]}</span>
+      🚚 ${o.got}/${o.need}${o.got>=o.need?' ✅':''}</div>`).join('');
+}
+function renderProps(){
+  const defs=[['undo','↩️',t('undo')],['shuffle','🔀',t('shuffle')],['wild','★',t('wild')]];
+  $('props').innerHTML=defs.map(([k,ic,name])=>
+    `<button class="prop" data-prop="${k}">${ic} ${name}
+      <span class="n">${S.props[k]}</span>
+      <span class="cost">${S.props[k]>0?t('propFree',{n:S.props[k]}):'🪙'+PROP_COST[k]}</span>
+    </button>`).join('');
+  document.querySelectorAll('[data-prop]').forEach(b=>b.onclick=()=>useProp(b.dataset.prop));
+}
+function renderModes(){
+  $('modes').innerHTML=
+    `<button class="mode" id="mLevels">🗺️ ${t('levels')}</button>
+     <button class="mode" id="mDaily">📅 ${t('daily')}</button>
+     <button class="mode" id="mEndless">♾️ ${t('endless')}</button>
+     <button class="mode" id="mSkins">🎨 ${t('skins')}</button>
+     <button class="mode" id="mAch">🏆 ${t('ach')}</button>`;
+  $('mLevels').onclick=showLevels;
+  $('mDaily').onclick=()=>{sfx.click();
+    if(S.dailyDate===todayStr())toast(t('dailyAgain')+' · '+t('streak',{n:S.dailyStreak}));
+    startLevel(0,'daily')};
+  $('mEndless').onclick=()=>{sfx.click();wave=1;endlessScore=0;startLevel(1,'endless')};
+  $('mSkins').onclick=showSkins;
+  $('mAch').onclick=showAch;
+}
+let toastTimer=0;
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('on'),2200)}
+function showPanel(html,closable){$('panel').innerHTML=html;$('ovl').classList.add('on');$('ovl').dataset.closable=closable===false?'0':'1'}
+function hidePanel(){$('ovl').classList.remove('on')}
+$('ovl').addEventListener('pointerdown',e=>{if(e.target.id==='ovl'&&$('ovl').dataset.closable!=='0')hidePanel()});
+function showLevels(){
+  sfx.click();let html=`<h2>🗺️ ${t('levels')}</h2><div class="grid">`;
+  for(let i=1;i<=120;i++){
+    const locked=i>S.maxLevel;const st3=S.stars[i]||0;
+    html+=`<button class="lvbtn ${locked?'locked':''}" data-lv="${i}">${locked?'🔒':i}
+      ${st3?`<span class="st">${'⭐'.repeat(st3)}</span>`:''}</button>`;
+  }
+  showPanel(html+'</div>');
+  document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{
+    const lv=+b.dataset.lv;
+    if(lv>S.maxLevel){toast(t('locked'));sfx.denied();return}
+    startLevel(lv)});
+}
+function skinPrice(i){return i===0?0:150+Math.floor(i/3)*120+(i%3)*80}
+function showSkins(){
+  sfx.click();
+  let html=`<h2>🎨 ${t('skinT',{a:S.skinsOwned.length,b:24})}</h2><div class="skinGrid">`;
+  for(let i=0;i<24;i++){
+    const pal=PALETTES[Math.floor(i/3)],owned=S.skinsOwned.includes(i);
+    html+=`<div class="skin ${S.skin===i?'eq':''}" data-skin="${i}">
+      <div class="dots">${pal.slice(0,4).map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+      ${SKIN_NAMES[LANG][Math.floor(i/3)]}${['','≋','∴'][i%3]}<br>
+      ${S.skin===i?'✅ '+t('equip'):owned?'▶':'🪙'+skinPrice(i)}</div>`;
+  }
+  showPanel(html+'</div>');
+  document.querySelectorAll('[data-skin]').forEach(el=>el.onclick=()=>{
+    const i=+el.dataset.skin;
+    if(!S.skinsOwned.includes(i)){
+      if(S.coins<skinPrice(i)){toast(t('notEnough'));sfx.denied();return}
+      S.coins-=skinPrice(i);S.skinsOwned.push(i);sfx.coin();
+      track('skin_buy',{skin:i});
+    }
+    S.skin=i;save();renderHUD();renderOrders();showSkins();
+  });
+}
+function checkAch(){
+  const view={...S.stats,coins:S.coins,maxLevel:S.maxLevel};
+  ACH.forEach(([id,ic,name,fn])=>{
+    if(!S.ach.includes(id)&&fn(view)){
+      S.ach.push(id);toast('🏆 '+name[LANG]);sfx.coin();
+      track('achievement',{id});save();
+    }});
+}
+function showAch(){
+  sfx.click();checkAch();
+  showPanel(`<h2>🏆 ${t('achT',{a:S.ach.length,b:ACH.length})}</h2>`+
+    ACH.map(([id,ic,name])=>`<div class="ach ${S.ach.includes(id)?'':'locked'}">
+      <span class="ic">${ic}</span><div>${name[LANG]}<small>${S.ach.includes(id)?'✅':t('locked')}</small></div></div>`).join(''));
+}
+function showMenu(){
+  sfx.click();
+  showPanel(`<h2>📦 Shelf Jam Sort</h2>
+    <div class="sub">${LANG==='zh'?'货架大堵塞':'Unjam the shelf!'} · 🪙${S.coins} · ${t('level',{n:S.level})}</div>
+    <button class="bigbtn" id="menuHome">▶ ${t('home')}</button>
+    <button class="bigbtn alt" id="menuRestart">↻ ${t('restart')}</button>
+    <button class="bigbtn alt" id="menuLang">🌐 ${t('lang')}</button>
+    <button class="bigbtn alt" id="menuSound">${S.sound?'🔊':'🔇'} ${t('sound')}</button>`);
+  $('menuHome').onclick=()=>{hidePanel();if(mode!=='level')startLevel(S.level)};
+  $('menuRestart').onclick=()=>startLevel(curLevel,mode);
+  $('menuLang').onclick=()=>{const nl=LANG==='zh'?'en':'zh';
+    try{localStorage.setItem('sjs-lang',nl)}catch(e){}
+    const u=new URL(location.href);u.searchParams.set('lang',nl);location.href=u.toString()};
+  $('menuSound').onclick=()=>{S.sound=!S.sound;save();renderHUD();showMenu()};
+}
+$('menuBtn').onclick=showMenu;
+$('soundBtn').onclick=()=>{S.sound=!S.sound;save();renderHUD();if(S.sound)sfx.click()};
+/* ===== 启动：打开即第 1 关（或存档关），无菜单 ===== */
+resize();renderModes();
+startLevel(Math.min(120,S.level||1));
+requestAnimationFrame(draw);
+if(!S.firstDay){S.firstDay=todayStr();save()}
+track('session_start',{level:S.level,returning:S.firstDay!==todayStr()});
+if(S.firstDay!==todayStr())track('d1_return',{});
+setTimeout(()=>{if(!S.seen)toast(t('tapHint'))},900);
+/* 测试钩子（本地真点验证用） */
+window.__game={state:()=>({mode,curLevel,wave,coins:S.coins,tray:st?st.tray.slice():[],
+    trayCap,shipments:st?st.shipments:0,picks:st?st.picks:0,over,
+    remaining:st?remaining(st):0,orders:orders.map(o=>({...o})),
+    tops:st?st.stacks.map((s,i)=>{const b=topBox(st,i);return b?{c:b.c,sp:b.sp,click:clickable(st,i)}:null}):[]}),
+  pick,layout:()=>{const L=layout();return{cols:L.cols,bw:L.bw,bh:L.bh,boxY:L.boxY,
+    colX:[...Array(L.cols).keys()].map(i=>L.colX(i))}},
+  startLevel,useProp,save:()=>S};
+</script>
+</body>
+</html>
