@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Shelf Jam Sort</title>
+<title>Shelf Jam Sort 货架大堵塞</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -14,11 +14,25 @@ body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background
 #lvlPill{margin:0 auto}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:2px solid #ffb84d66;background:#0006;color:#fff;font-size:19px;cursor:pointer}
 .iconbtn:active{transform:scale(.93)}
-#orders{display:flex;gap:8px;justify-content:center;padding:4px 10px 6px;min-height:52px}
-.order{background:#fff8ec;color:#5d3719;border-radius:12px;padding:4px 10px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;border:3px solid #0003;transition:.25s}
+#orders{display:flex;gap:8px;justify-content:center;padding:3px 10px 5px;min-height:46px}
+.order{background:#fff8ec;color:#5d3719;border-radius:12px;padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:14px;border:3px solid #0003;transition:.25s;flex:1;min-width:0;white-space:nowrap}
 .order.cur{border-color:#ffd23e;box-shadow:0 0 14px #ffd23eaa;transform:scale(1.07)}
 .order.done{opacity:.45}
 .order .sw{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:13px;border:2px solid #0003}
+.order .mult{background:#e63946;color:#fff;border-radius:999px;padding:1px 6px;font-size:12px;white-space:nowrap}
+.oarrow{align-self:center;color:#ffd9a0;font-weight:900;font-size:14px}
+#buffs{position:absolute;left:0;right:0;top:108px;bottom:118px;z-index:15;display:none;flex-direction:column;justify-content:center;gap:10px;padding:0 24px;background:rgba(29,15,6,.58)}
+#buffs.on{display:flex}
+#buffs .bt{align-self:center;text-align:center;font-weight:900;font-size:16px;color:#ffd23e;background:#000a;border:2px solid #ffd23e88;border-radius:999px;padding:7px 16px}
+#buffs .brow{display:flex;flex-direction:column;gap:10px}
+#buffs.shake .brow{animation:bshake .3s}
+@keyframes bshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.buff{display:flex;align-items:center;gap:12px;text-align:left;min-height:74px;border-radius:16px;border:3px solid #ffd23e;background:#fff6e6f5;color:#5d3719;font-weight:900;font-size:18px;cursor:pointer;padding:10px 16px;box-shadow:0 5px 0 #0007}
+.buff:active{transform:translateY(3px);box-shadow:0 2px 0 #0007}
+.buff .bic{font-size:34px}
+.buff small{display:block;font-weight:700;font-size:13px;opacity:.78;margin-top:3px}
+.pbar{height:12px;background:#0002;border-radius:999px;overflow:hidden;margin:6px 0}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,#ffb84d,#ffd23e);border-radius:999px}
 #cv{flex:1;width:100%;display:block;touch-action:manipulation;cursor:pointer}
 #props{display:flex;gap:10px;justify-content:center;padding:6px 10px 2px}
 .prop{position:relative;width:86px;padding:7px 0 5px;border-radius:14px;border:3px solid #0004;background:linear-gradient(#ffb84d,#f28c28);color:#4a2405;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 0 #0006}
@@ -65,6 +79,7 @@ body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background
     <button class="iconbtn" id="menuBtn" title="menu">☰</button>
   </div>
   <div id="orders"></div>
+  <div id="buffs"></div>
   <canvas id="cv"></canvas>
   <div id="props"></div>
   <div id="modes"></div>
@@ -80,13 +95,15 @@ const FORCE_EN=true;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const WILD=-1,BOMB=-2;
 function levelParams(level){
-  const colors=level<=5?3:level<=15?4:level<=60?5:level<=100?6:7;
+  // 首局递进：L1 三色三单教学 / L2 订单连单 / L3 教学翻盘(手工) / L4 新颜色 / L5 冰冻箱露头
+  const colors=level<=3?3:level<=15?4:level<=45?5:level<=90?6:7;
   const cols=level<=10?5:level<=40?6:7;
-  const triples=Math.min(9,4+Math.floor((level-1)/13));
-  const jam=level<=2?0.03:Math.min(0.38,0.12+level*0.0025);           // 交错堵塞度
+  const triples=level===1?3:level<=5?4:Math.min(10,5+Math.floor((level-6)/14));
+  const jam=level===1?0.02:level===2?0.06:level===4?0.10:level===5?0.12:level===6?0.16
+    :Math.min(0.5,0.14+level*0.003);             // 交错堵塞度
   const layers=Math.ceil(triples*3/cols);           // 2→5
   return{level,colors,cols,triples,jam,layers,
-    frozen:level>=8?Math.min(6,1+Math.floor(level/15)):0,
+    frozen:level>=5?Math.min(6,1+Math.floor((level-5)/15)):0,
     locks:level>=18?Math.min(5,1+Math.floor((level-18)/18)):0,
     bombs:level>=30?Math.min(3,1+Math.floor((level-30)/30)):0,
     wilds:level>=45?Math.min(3,1+Math.floor((level-45)/25)):0};
@@ -106,10 +123,10 @@ function genSequence(rng,p){
       const singles=tray.filter(x=>x===1).length;
       if(occ===3&&singles===3&&tray[c]===0)continue; // 防 4 单色死局
       let s=rng()*1.2;
-      if(completes)s+=(1-p.jam)*6-p.jam*1.5;        // 易关爱打包，难关拖延第三个
-      else if(tray[c]===1)s+=p.jam*2.2;
-      else s+=p.jam*3.4;                            // 难关爱开新色占格
-      if(occ>=3&&completes)s+=3;                    // 危险时解围
+      if(completes)s+=(1-p.jam)*6-p.jam*9;          // 易关爱打包，难关拖延第三个
+      else if(tray[c]===1)s+=p.jam*3;
+      else s+=p.jam*5.5;                            // 难关爱开新色占格
+      if(occ>=3&&completes)s+=2;                    // 危险时解围
       if(s>bestScore){bestScore=s;best=c}
     }
     if(best<0)return null;
@@ -119,6 +136,16 @@ function genSequence(rng,p){
   return{seq,counts,shipBefore,completes};
 }
 function genLevel(seed,p){
+  const HAND={ // 前三关手工排：贪心打法都会填到4/5再解围，首局不失败
+    1:{cols:[[2],[1,0],[0,0,1],[2,1],[2]],orders:[2,0,1]},
+    2:{cols:[[1,1,0,0],[1],[0],[2,2,0],[0,0,2]],orders:[1,0,2]},
+    3:{cols:[[1,2,0],[1,2,0],[0,0],[2,1],[0,0]],orders:[2,1,0]}};
+  if(HAND[p.level]){
+    const h=HAND[p.level];
+    const stacks=h.cols.map(col=>col.map(c=>({c,sp:null,lockNeed:0,id:0,seq:0,shipBefore:0,completes:-1})));
+    stacks.flat().forEach((b,i)=>b.id=i);
+    return{stacks,orders:h.orders.map(c=>({c,need:1,got:0})),params:p,seed};
+  }
   for(let attempt=0;attempt<80;attempt++){
     if(attempt>0&&attempt%16===0)p={...p,jam:Math.max(0.05,p.jam-0.12)}; // 验不过就降堵塞重试
     const rng=mulberry32((seed+attempt*7919)>>>0);
@@ -132,14 +159,18 @@ function genLevel(seed,p){
       let col;
       if(i<p.cols)col=order[i];
       else{const open=stacks.map((s,k)=>s.length<cap?k:-1).filter(k=>k>=0);
-        col=open[Math.floor(rng()*open.length)]}
+        if(g.completes[i]>=0&&p.jam>0.15){ // 难关把凑齐第三个压深一点
+          let tw=0;const ws=open.map(k=>{const w=1+p.jam*stacks[k].length*1.6;tw+=w;return w});
+          let r=rng()*tw;col=open[open.length-1];
+          for(let k=0;k<open.length;k++){r-=ws[k];if(r<=0){col=open[k];break}}
+        }else col=open[Math.floor(rng()*open.length)]}
       stacks[col].push({c,sp:null,lockNeed:0,id:0,seq:i,shipBefore:g.shipBefore[i],completes:g.completes[i]});
     });
     // 特殊箱：冰冻/锁保留颜色；万能替换一箱（求解器验）；炸弹额外插入
     const flat=stacks.flat();
     const pickN=(n,filter)=>{const pool=flat.filter(filter);const out=[];
       while(out.length<n&&pool.length){out.push(pool.splice(Math.floor(rng()*pool.length),1)[0])}return out};
-    pickN(p.frozen,b=>!b.sp).forEach(b=>b.sp='frozen');
+    pickN(p.frozen,b=>!b.sp&&(p.level>8||stacks.some(s=>s.indexOf(b)>=1))).forEach(b=>b.sp='frozen');
     const lockNeed=p.level>=60?2:1;
     pickN(p.locks,b=>!b.sp&&b.shipBefore>=lockNeed&&stacks.some(s=>s.indexOf(b)>=1))
       .forEach(b=>{b.sp='lock';b.lockNeed=lockNeed});
@@ -155,7 +186,7 @@ function genLevel(seed,p){
     for(let i=present.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[present[i],present[j]]=[present[j],present[i]]}
     const orders=[];
     for(let i=0;i<3;i++){const c=present[i%present.length];
-      orders.push({c,need:1+(rng()<0.35&&p.level>10?1:0),got:0})}
+      orders.push({c,need:1+(rng()<0.35&&p.level>14?1:0),got:0})}
     const lvl={stacks,orders,params:p,seed};
     if(solve(lvl,5,3000))return lvl;             // 求解器验证可解才入库
   }
@@ -199,6 +230,7 @@ function applyPick(st,col){
     }
   }
   if(remaining(st)===0&&st.tray.length===0)ev.win=true;
+  else if(remaining(st)===0)ev.fail=true; // 货架空了但暂存架剩箱，凑不齐=塞满
   else if(st.tray.length>=st.cap)ev.fail=true;
   else if(remaining(st)>0&&!st.stacks.some((_,i)=>clickable(st,i)))ev.fail=true; // 全锁死
   return ev;
@@ -319,20 +351,30 @@ const T={
   undo:'撤销',shuffle:'洗牌',wild:'万能箱',win:'清仓成功！',fail:'货架塞满了！',next:'下一关',retry:'再来一次',
   reviveSlot:'+1暂存格',reviveClear:'清掉一色续命',shareRevive:'分享续命',freeRevive:'免费续命（今日1次）',
   coinRevive:'🪙100 续命',giveUp:'放弃本关',wave:'第{n}波',score:'发货 {n}',best:'最佳 {n}',
-  combo:'连锁 ×{n}',rescue:'清仓爆发！',orderDone:'订单完成 +{n}🪙',dailyDone:'每日挑战完成！',dailyAgain:'今日已完成，明天再来',
+  combo:'连锁 ×{n}',rescue:'清仓爆发！',orderDone:'订单完成 ×{m} +{n}🪙',dailyDone:'每日挑战完成！',dailyAgain:'今日已完成，明天再来',
   locked:'未解锁',equip:'使用中',buy:'🪙{n}',notEnough:'金币不够',shared:'已分享，续命成功！',copied:'链接已复制，续命成功！',
   lang:'English',sound:'音效',restart:'重开本关',home:'继续闯关',streak:'连签 {n} 天',propFree:'免费 ×{n}',
   achT:'成就 {a}/{b}',skinT:'货箱皮肤 {a}/{b}',endlessOver:'无尽结束',newBest:'新纪录！',tapHint:'点最外层货箱',
-  failSub:'暂存架塞满 · 差一点就清仓了',winSub:'用时 {t} 秒 · 发货 {n} 单',doubleCoin:'分享双倍金币 +{n}🪙'},
+  failSub:'暂存架塞满 · 差一点就清仓了',winSub:'用时 {t} 秒 · 发货 {n} 单',doubleCoin:'分享双倍金币 +{n}🪙',
+  intro1:'📦 点外层箱 · 3个同色打包发货',intro2:'🧾 订单按顺序发 · 连单奖励翻倍',
+  intro3:'⚠️ 快塞满时凑齐同色 = 清仓爆发',intro4:'🆕 多了一种颜色！先选一个帮忙的',
+  intro5:'❄️ 冰冻箱：点两次破冰 · 选一个帮忙的',buffTitle:'🎁 选一个帮忙的，选完马上开打',
+  pickFirst:'先选一个帮忙的 👆',nextSkin:'🎯 下一皮肤「{name}」{n}🪙 · 还差 {d}',
+  skinAfford:'🎯 金币够了，去皮肤页挑一件吧',skinAll:'👑 皮肤全收集',shieldUsed:'🛡️ 救命清色生效！'},
  en:{level:'Level {n}',daily:'Daily',endless:'Endless',levels:'Levels',skins:'Skins',ach:'Awards',menu:'Menu',
   undo:'Undo',shuffle:'Shuffle',wild:'Wild Box',win:'Shelf Cleared!',fail:'Shelf Jammed!',next:'Next Level',retry:'Retry',
   reviveSlot:'Revive: +1 Slot',reviveClear:'Revive: Clear a Color',shareRevive:'Share to Revive',freeRevive:'Free Revive (1/day)',
   coinRevive:'🪙100 Revive',giveUp:'Give Up',wave:'Wave {n}',score:'Shipped {n}',best:'Best {n}',
-  combo:'Combo ×{n}',rescue:'JAM BURST!',orderDone:'Order done +{n}🪙',dailyDone:'Daily cleared!',dailyAgain:'Done today — back tomorrow',
+  combo:'Combo ×{n}',rescue:'JAM BURST!',orderDone:'Order ×{m} +{n}🪙',dailyDone:'Daily cleared!',dailyAgain:'Done today — back tomorrow',
   locked:'Locked',equip:'Equipped',buy:'🪙{n}',notEnough:'Not enough coins',shared:'Shared — revived!',copied:'Link copied — revived!',
   lang:'中文',sound:'Sound',restart:'Restart',home:'Keep Playing',streak:'{n}-day streak',propFree:'Free ×{n}',
   achT:'Awards {a}/{b}',skinT:'Box Skins {a}/{b}',endlessOver:'Endless Over',newBest:'New Best!',tapHint:'Tap the front boxes',
-  failSub:'Tray full — so close!',winSub:'{t}s · {n} shipments',doubleCoin:'Share for double coins +{n}🪙'}};
+  failSub:'Tray full — so close!',winSub:'{t}s · {n} shipments',doubleCoin:'Share for double coins +{n}🪙',
+  intro1:'📦 Tap front boxes · match 3 to ship',intro2:'🧾 Ship orders in sequence · streaks pay more',
+  intro3:'⚠️ Match at 4/5 tray = JAM BURST',intro4:'🆕 A new color! Pick a helper first',
+  intro5:'❄️ Frozen: tap twice · pick a helper',buffTitle:'🎁 Pick one helper, then play',
+  pickFirst:'Pick a helper first 👆',nextSkin:'🎯 Next skin “{name}” {n}🪙 · {d} to go',
+  skinAfford:'🎯 You can afford a skin — go pick one',skinAll:'👑 All skins owned',shieldUsed:'🛡️ Saved you!'}};
 const t=(k,v)=>{let s=T[LANG][k]||k;if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
 /* 皮肤：8 色板 × 3 花纹 = 24 */
 const PALETTES=[
@@ -371,7 +413,7 @@ const ACH=[
  ['rich','💰',{zh:'持有1000金币',en:'Hold 1000 Coins'},s=>s.coins>=1000]];
 /* 存档 */
 const SAVE_KEY='shelf-jam-sort-save-v1';
-let S={coins:120,level:1,maxLevel:1,stars:{},props:{undo:3,shuffle:2,wild:1},
+let S={coins:30,level:1,maxLevel:1,stars:{},props:{undo:3,shuffle:2,wild:1},
  skin:0,skinsOwned:[0],ach:[],sound:true,stats:{shipped:0,orders:0,bestCombo:0,rescues:0,dailies:0,endlessBest:0},
  dailyDate:'',dailyStreak:0,freeReviveDate:'',firstDay:'',seen:false};
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
@@ -425,7 +467,7 @@ const sfx={
   click:()=>tone(700,0.05,'triangle',0.08)};
 function buzz(ms){if(navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
 /* ===== 游戏状态 ===== */
-const cv=$('cv'),ctx=cv.getContext('2d');
+const cv=$('cv');let ctx=cv.getContext('2d');let bgCache=null,bgKey='';
 let W=0,H=0,DPR=1;
 function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);
   W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
@@ -434,7 +476,8 @@ let mode='level';           // level | daily | endless
 let curLevel=S.level,wave=1,endlessScore=0;
 let lvl=null,st=null,orders=[],history=[],cracked=new Set();
 let combo=0,lastShipAt=0,levelStartAt=0,revivesUsed=0,over=false,animating=false,panelDone=false;
-let particles=[],floaters=[],flyers=[],shake=0,banner=null,lastActionAt=Date.now(),hintCol=-1;
+let particles=[],floaters=[],flyers=[],rings=[],shake=0,banner=null,lastActionAt=Date.now();
+let buff=null,buffPending=false,buffShieldUsed=false,orderStreak=0,lastShipWasOrder=false,flash=0,flashCol='255,210,62',maxTrayRun=0;
 let trayCap=5;
 const todayStr=()=>new Date().toISOString().slice(0,10);
 function seedFor(level){return (level*2654435761)>>>0}
@@ -449,19 +492,51 @@ function startLevel(level,m){
   if(!lvl)lvl=genLevel(seedFor(level)+42,levelParams(Math.max(1,level-5))); // 兜底降难
   trayCap=5;st=newState(lvl,trayCap);orders=lvl.orders.map(o=>({...o}));
   history=[];cracked=new Set();combo=0;revivesUsed=0;over=false;animating=false;panelDone=false;
-  particles=[];floaters=[];flyers=[];banner=null;levelStartAt=Date.now();lastActionAt=Date.now();
-  hintCol=bestHint();
-  renderHUD();renderOrders();renderProps();hidePanel();
+  particles=[];floaters=[];flyers=[];rings=[];banner=null;levelStartAt=Date.now();lastActionAt=Date.now();
+  buff=null;buffPending=false;buffShieldUsed=false;orderStreak=0;lastShipWasOrder=false;flash=0;maxTrayRun=0;
+  renderHUD();renderOrders();renderProps();hidePanel();offerBuffs();
+  if(mode==='level'&&level>=1&&level<=3)setTimeout(()=>{if(!over)toast(t('intro'+level))},420);
   track('level_start',{mode,level:mode==='level'?level:wave});
 }
-function bestHint(){
-  if(!st)return -1;let bs=-1e9,bc=-1;
-  for(let i=0;i<st.stacks.length;i++){if(!clickable(st,i))continue;
-    const b=topBox(st,i);const tc=st.tray.filter(c=>c===b.c).length;
-    const topsSame=st.stacks.filter((_,k)=>{const tb=topBox(st,k);return tb&&tb.c===b.c}).length;
-    const s=(tc===2?100:tc===1?40:b.c<0?50:10)+topsSame*6;
-    if(s>bs){bs=s;bc=i}}
-  return bc;
+function clickableCols(){if(!st)return[];
+  return st.stacks.map((_,i)=>i).filter(i=>clickable(st,i))}
+/* ===== 开局三选一（L4起必须选一个才能点箱；安全/赚钱/工具各一张，强弱拉平） ===== */
+const BUFF_CATS=[
+ [{id:'wide',ic:'🛒',zh:['大暂存架','暂存架多1格，但这关金币少三成'],en:['Bigger Tray','+1 slot, but 30% fewer coins']},
+  {id:'shield',ic:'🛡️',zh:['救命清色','塞满时自动清掉一色，只救一次'],en:['Save Me Once','If the tray fills, one color clears itself']},
+  {id:'undo',ic:'↩️',zh:['多两次撤销','点错了能退回去，多2次'],en:['Two Extra Undos','Take back a tap, 2 extra times']}],
+ [{id:'order',ic:'🧾',zh:['按顺序多赚','按顶部顺序完成订单，每单多6金币'],en:['Orders Pay Extra','Finish orders in order: +6 coins each']},
+  {id:'combo',ic:'🔥',zh:['连着发多赚','6秒内连着发货，每次多2金币'],en:['Ship Fast, Earn More','Ship again within 6s: +2 coins']},
+  {id:'coin',ic:'🪙',zh:['金币多一半','这关赚到的金币多一半'],en:['Half Again Coins','Earn 50% more coins this level']}],
+ [{id:'shuffle',ic:'🔀',zh:['多一次洗牌','洗牌道具多1次，箱子重新排'],en:['Extra Shuffle','+1 shuffle to rearrange the boxes']},
+  {id:'wild',ic:'★',zh:['万能箱开局','暂存架先放1个★，它占1格'],en:['Wild Box Start','A ★ starts in your tray (uses 1 slot)']},
+  {id:'peek',ic:'👀',zh:['看清第二层','每列下面一箱是什么颜色，看得清'],en:['See One Deeper','See the color under each front box']}]];
+const BUFFS=BUFF_CATS.flat();
+function coinMult(){return buff==='coin'?1.5:buff==='wide'?0.7:1}
+function hideBuffs(){$('buffs').classList.remove('on');$('buffs').innerHTML='';buffPending=false}
+function offerBuffs(){
+  if(mode==='level'&&curLevel<4){hideBuffs();return}
+  buffPending=true;
+  const base=(mode==='endless'?wave+2:mode==='daily'?37:curLevel+2);
+  const picks=BUFF_CATS.map((cat,i)=>cat[(base+i)%3]);
+  const bt=(mode==='level'&&(curLevel===4||curLevel===5))?t('intro'+curLevel):t('buffTitle');
+  $('buffs').innerHTML=`<div class="bt">${bt}</div><div class="brow">`+
+    picks.map(b=>`<button class="buff" data-buff="${b.id}"><span class="bic">${b.ic}</span><span>${b[LANG][0]}<small>${b[LANG][1]}</small></span></button>`).join('')+'</div>';
+  $('buffs').classList.add('on');
+  document.querySelectorAll('[data-buff]').forEach(el=>el.onclick=()=>applyBuff(el.dataset.buff));
+  $('buffs').onclick=e=>{if(e.target.id==='buffs'){const el=$('buffs');
+    el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');toast(t('pickFirst'))}};
+}
+function applyBuff(id){
+  if(buff||over||!buffPending)return;buff=id;hideBuffs();audio();
+  const b=BUFFS.find(x=>x.id===id);toast(b.ic+' '+b[LANG][0]);sfx.coin();buzz(30);
+  S.stats.buffs=(S.stats.buffs||0)+1;
+  if(id==='wide'){trayCap++;st.cap=trayCap}
+  else if(id==='wild'){st.tray.push(WILD);maxTrayRun=Math.max(maxTrayRun,st.tray.length)}
+  else if(id==='undo'){S.props.undo+=2;renderProps()}
+  else if(id==='shuffle'){S.props.shuffle+=1;renderProps()}
+  track('buff_pick',{id,mode,level:curLevel});
+  lastActionAt=Date.now();renderOrders();save();
 }
 function palette(){return PALETTES[Math.floor(S.skin/3)]}
 function pattern(){return PATTERNS[S.skin%3]}
@@ -470,11 +545,11 @@ function layout(){
   const cols=st?st.stacks.length:5;
   const pad=14,gap=8;
   const bw=(W-pad*2-gap*(cols-1))/cols;
-  const trayH=Math.min(92,H*0.17);
-  const boardTop=18,boardH=H-trayH-46;
-  const bh=Math.min(bw*1.38,boardH/2.2);
-  return{cols,pad,gap,bw,bh,boardTop,boardH,trayY:H-trayH-8,trayH,
-    colX:i=>pad+i*(bw+gap),boxY:boardTop+boardH-bh-64};
+  const trayH=Math.min(70,H*0.125);
+  const boardTop=8,boardH=H-trayH-40;
+  const bh=Math.min(bw*1.62,boardH/1.95);
+  return{cols,pad,gap,bw,bh,boardTop,boardH,trayY:H-trayH-6,trayH,
+    colX:i=>pad+i*(bw+gap),boxY:boardTop+boardH-bh-56};
 }
 function traySlotX(i){const L=layout();const tw=Math.min(64,(W-40)/Math.max(trayCap,5));
   const total=tw*trayCap+(trayCap-1)*6;return{x:(W-total)/2+i*(tw+6),w:tw}}
@@ -490,15 +565,33 @@ function drawBox(x,y,w,h,box,opts){
   if(opts.dim)col=shade(col.startsWith('#')?col:'#888888',0.55);
   ctx.save();
   if(opts.alpha!==undefined)ctx.globalAlpha=opts.alpha;
-  ctx.fillStyle='#0005';rr(x+2,y+4,w,h,10);ctx.fill();
-  const grad=ctx.createLinearGradient(x,y,x,y+h);
-  grad.addColorStop(0,col.startsWith('#')?shade(col,1.18):col);
-  grad.addColorStop(1,col.startsWith('#')?shade(col,0.82):col);
-  ctx.fillStyle=grad;rr(x,y,w,h,10);ctx.fill();
-  ctx.lineWidth=3;ctx.strokeStyle='#00000038';ctx.stroke();
-  // 胶带十字
-  ctx.fillStyle='#ffffff38';
-  ctx.fillRect(x+w*0.42,y+2,w*0.16,h-4);ctx.fillRect(x+2,y+h*0.42,w-4,h*0.16);
+  // 地面投影
+  ctx.fillStyle='#0006';ctx.beginPath();
+  ctx.ellipse(x+w/2,y+h+3,w*0.46,5,0,0,7);ctx.fill();
+  ctx.fillStyle=col;rr(x,y,w,h,10);ctx.fill();
+  ctx.fillStyle='#ffffff2e';rr(x+2,y+2,w-4,h*0.34,8);ctx.fill(); // 顶面受光（免逐帧渐变）
+  // 右侧+底部内阴影（立体面）
+  ctx.fillStyle='#00000026';ctx.fillRect(x+w-7,y+5,5,h-10);
+  ctx.fillRect(x+5,y+h-7,w-10,5);
+  ctx.fillStyle='#ffffff30';ctx.fillRect(x+3,y+3,w-6,4);
+  ctx.lineWidth=3;ctx.strokeStyle='#00000040';ctx.stroke();
+  // 封箱胶带十字（半透明米色+边缘线）
+  ctx.fillStyle='rgba(255,242,205,0.5)';
+  ctx.fillRect(x+w*0.415,y+2,w*0.17,h-4);ctx.fillRect(x+2,y+h*0.415,w-4,h*0.17);
+  ctx.strokeStyle='rgba(120,80,30,0.35)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x+w*0.415,y+2);ctx.lineTo(x+w*0.415,y+h-2);
+  ctx.moveTo(x+w*0.585,y+2);ctx.lineTo(x+w*0.585,y+h-2);ctx.stroke();
+  // 左上折角
+  ctx.fillStyle='#00000030';ctx.beginPath();
+  ctx.moveTo(x+2,y+14);ctx.lineTo(x+14,y+2);ctx.lineTo(x+14,y+14);ctx.closePath();ctx.fill();
+  // 发货标签（右下白标+条码）
+  if(w>34&&box.c>=0){
+    const lw=w*0.36,lh=Math.max(11,h*0.17),lx=x+w-lw-4,ly=y+h-lh-4;
+    ctx.fillStyle='#fff8ec';rr(lx,ly,lw,lh,3);ctx.fill();
+    ctx.strokeStyle='#0003';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#5d3719';
+    for(let i=0;i<5;i++)ctx.fillRect(lx+3+i*(lw-6)/5,ly+2.5,(i%2?1.4:2.6),lh-5);
+  }
   // 花纹
   if(pattern()==='stripe'&&box.c>=0){ctx.fillStyle='#ffffff2e';
     for(let i=-1;i<4;i++)ctx.fillRect(x+i*w*0.34,y,w*0.15,h)}
@@ -520,21 +613,30 @@ function drawBox(x,y,w,h,box,opts){
     ctx.font=`${fs}px sans-serif`;ctx.fillText('🔒',x+w/2,y+h/2);
     ctx.fillStyle='#ffd23e';ctx.font=`900 ${fs*0.5}px sans-serif`;
     ctx.fillText('🚚×'+(box.lockNeed-st.shipments),x+w/2,y+h-13)}
-  if(opts.glow){ctx.lineWidth=4;ctx.strokeStyle=`rgba(255,210,62,${0.6+0.4*Math.sin(Date.now()/160)})`;
+  if(opts.glow){ctx.lineWidth=opts.glowSoft?3:4;
+    ctx.strokeStyle=`rgba(255,210,62,${(opts.glowSoft?0.35:0.6)+0.3*Math.sin(Date.now()/160)})`;
     rr(x-3,y-3,w+6,h+6,13);ctx.stroke()}
   ctx.restore();
 }
-function draw(){
-  if(!st){requestAnimationFrame(draw);return}
-  const L=layout();ctx.clearRect(0,0,W,H);
-  ctx.save();
-  if(shake>0){ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);shake*=0.85;if(shake<0.4)shake=0}
+function drawBackground(L){
   // 货架背景
   const bg=ctx.createLinearGradient(0,0,0,H);
   bg.addColorStop(0,'#8a5a30');bg.addColorStop(0.7,'#6e4423');bg.addColorStop(1,'#59351a');
   ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#ffffff10';
-  for(let i=0;i<6;i++)ctx.fillRect(0,L.boardTop+i*(L.boardH/5),W,3);
+  // 洞洞板墙面
+  ctx.fillStyle='#00000022';
+  for(let px=16;px<W;px+=26)for(let py=L.boardTop+8;py<L.boxY-118;py+=26){
+    ctx.beginPath();ctx.arc(px,py,2.2,0,7);ctx.fill()}
+  const palBg=palette();
+  // 串灯
+  ctx.strokeStyle='#00000055';ctx.lineWidth=1.5;ctx.beginPath();
+  for(let px=0;px<=W;px+=8){const py=6+Math.sin(px/W*Math.PI)*16;
+    px===0?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.stroke();
+  for(let i=0;i<9;i++){const px=W*(i+0.5)/9,py=6+Math.sin(px/W*Math.PI)*16;
+    ctx.fillStyle=['#ffd23e','#ff8a3d','#7ed957','#ff70a6'][i%4];
+    ctx.beginPath();ctx.arc(px,py+6,3.6,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,220,130,0.25)';
+    ctx.beginPath();ctx.arc(px,py+6,8,0,7);ctx.fill()}
   // 仓库背景：吊灯光晕 + 远景货箱 + 招牌
   [0.22,0.5,0.78].forEach(fx=>{
     const g2=ctx.createRadialGradient(W*fx,26,4,W*fx,26,120);
@@ -543,47 +645,121 @@ function draw(){
     ctx.fillStyle='#3d2210';ctx.fillRect(W*fx-1,0,2,20);
     ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText('💡',W*fx,40);
   });
-  ctx.globalAlpha=0.16;ctx.font='54px sans-serif';
-  ctx.fillText('📦',W*0.13,L.boardTop+96);ctx.fillText('📦',W*0.87,L.boardTop+118);
-  ctx.fillText('🧺',W*0.85,L.boardTop+190);ctx.fillText('🛒',W*0.12,L.boardTop+196);
-  ctx.globalAlpha=1;
-  ctx.fillStyle='#00000055';rr(W/2-118,L.boardTop+34,236,44,14);ctx.fill();
-  ctx.strokeStyle='#ffb84d88';ctx.lineWidth=2;rr(W/2-118,L.boardTop+34,236,44,14);ctx.stroke();
-  ctx.fillStyle='#ffd9a0';ctx.font='900 21px sans-serif';ctx.textAlign='center';
-  ctx.fillText('📦 '+(LANG==='zh'?'货架大堵塞':'SHELF JAM SORT')+' 🚚',W/2,L.boardTop+63);
+  // 招牌 + 遮阳棚
+  for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#e63946':'#fff3e0';
+    ctx.beginPath();const ax=W/2-132+i*22;
+    ctx.moveTo(ax,L.boardTop+16);ctx.lineTo(ax+22,L.boardTop+16);
+    ctx.lineTo(ax+18,L.boardTop+34);ctx.lineTo(ax+4,L.boardTop+34);ctx.closePath();ctx.fill()}
+  ctx.fillStyle='#00000055';rr(W/2-118,L.boardTop+34,236,40,14);ctx.fill();
+  ctx.strokeStyle='#ffb84d88';ctx.lineWidth=2;rr(W/2-118,L.boardTop+34,236,40,14);ctx.stroke();
+  ctx.fillStyle='#ffd9a0';ctx.font='900 20px sans-serif';ctx.textAlign='center';
+  ctx.fillText('📦 '+(LANG==='zh'?'货架大堵塞':'SHELF JAM SORT')+' 🚚',W/2,L.boardTop+61);
+  // 中景两层货架：层板+货品（静态缓存，压暗不抢可点箱）
+  [118,182].forEach((ry,row)=>{
+    const y=L.boardTop+ry;
+    for(let i=0;i<9;i++){
+      const gx=14+i*((W-28)/9),gw=(W-28)/9-7;
+      const gh=30+((i*37+row*19)%14);
+      ctx.globalAlpha=0.5;ctx.fillStyle=palBg[(i+row*3)%7];
+      rr(gx,y-gh,gw,gh,5);ctx.fill();
+      ctx.fillStyle='rgba(255,248,236,0.75)';
+      ctx.fillRect(gx+4,y-gh+7,gw-8,9);           // 价签/标签
+      ctx.fillStyle='rgba(0,0,0,0.25)';
+      ctx.fillRect(gx+gw*0.42,y-gh+2,gw*0.16,gh-4); // 胶带
+      ctx.globalAlpha=1;
+    }
+    const plank=ctx.createLinearGradient(0,y,0,y+10);
+    plank.addColorStop(0,'#a06a34');plank.addColorStop(1,'#5d3719');
+    ctx.fillStyle=plank;rr(6,y,W-12,10,4);ctx.fill();
+    ctx.fillStyle='#ffb84d55';ctx.fillRect(6,y,W-12,2);
+  });
+  // 各列货架立柱、横梁与层板（静态，随背景缓存）
+  for(let i=0;i<L.cols;i++){
+    const x=L.colX(i);
+    ctx.fillStyle='#4a2a12';rr(x-4,L.boxY-128,L.bw+8,L.bh+142,10);ctx.fill();
+    ctx.fillStyle='#5d3719';
+    [L.boxY-96,L.boxY-48].forEach(by=>{rr(x-4,by,L.bw+8,7,3);ctx.fill();
+      ctx.fillStyle='#ffb84d55';ctx.fillRect(x-4,by,L.bw+8,2);ctx.fillStyle='#5d3719'});
+    const plank=ctx.createLinearGradient(0,L.boxY+L.bh+6,0,L.boxY+L.bh+22);
+    plank.addColorStop(0,'#a06a34');plank.addColorStop(1,'#6e4423');
+    ctx.fillStyle=plank;rr(x-6,L.boxY+L.bh+6,L.bw+12,16,5);ctx.fill();
+    ctx.fillStyle='#ffb84d66';ctx.fillRect(x-6,L.boxY+L.bh+6,L.bw+12,3);
+    ctx.fillStyle='#3d2210';
+    ctx.fillRect(x+2,L.boxY+L.bh+22,5,10);ctx.fillRect(x+L.bw-7,L.boxY+L.bh+22,5,10);
+  }
+  // 顾客剪影（货架两侧，压暗）
+  [[20,1],[W-20,-1]].forEach(([cx,dir])=>{
+    const cy=L.boxY+L.bh-46;
+    ctx.globalAlpha=0.32;ctx.fillStyle='#1d0f06';
+    ctx.beginPath();ctx.arc(cx,cy,11,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(cx,cy+30,16,20,0,Math.PI,0);ctx.fill();
+    ctx.globalAlpha=0.55;ctx.font='18px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🛒',cx+dir*22,cy+34);ctx.globalAlpha=1;
+  });
+}
+function draw(){
+  if(!st){requestAnimationFrame(draw);return}
+  const L=layout();ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);shake*=0.85;if(shake<0.4)shake=0}
+  const key=[W,H,L.cols,S.skin,LANG,DPR].join('|');
+  if(key!==bgKey||!bgCache){
+    bgKey=key;bgCache=document.createElement('canvas');
+    bgCache.width=Math.max(1,W*DPR);bgCache.height=Math.max(1,H*DPR);
+    const mainCtx=ctx;ctx=bgCache.getContext('2d');
+    ctx.setTransform(DPR,0,0,DPR,0,0);drawBackground(L);ctx=mainCtx;
+  }
+  ctx.drawImage(bgCache,0,0,W,H);
   const idle=Date.now()-lastActionAt>5000;
   const showHint=!over&&(idle||(!S.seen&&st.picks<3));
+  const clickCols=showHint&&!buffPending?clickableCols():[]; // 只弱提示全部可点列，不指单列
   // 列
   for(let i=0;i<L.cols;i++){
     const x=L.colX(i),stack=st.stacks[i],idx=st.idx[i];
-    // 货架立柱与底板
-    ctx.fillStyle='#4a2a12';rr(x-4,L.boxY-138,L.bw+8,L.bh+152,10);ctx.fill();
-    ctx.fillStyle='#7a4a26';rr(x-4,L.boxY+L.bh+6,L.bw+8,14,5);ctx.fill();
     const vis=stack.slice(idx).filter(b=>!(b.c>=0&&st.cleared.includes(b.c)));
     const depth=vis.length;
     // 深层箱露头（最多画 4 层）
     for(let d=Math.min(depth,5)-1;d>=1;d--){
-      const b=vis[d];const off=d*26,sc=1-d*0.04;
+      const b=vis[d];const off=d*30,sc=1-d*0.04;
       const w=L.bw*sc,h=L.bh*sc;
       drawBox(x+(L.bw-w)/2,L.boxY-off-(L.bh-h),w,h,b,{dim:true,alpha:0.92});
     }
     if(depth>0){
       const b=vis[0];
       const bounce=banner&&banner.bounce?Math.abs(Math.sin(Date.now()/90+i))*7:0;
-      drawBox(x,L.boxY-bounce,L.bw,L.bh,b,{glow:showHint&&i===hintCol});
+      drawBox(x,L.boxY-bounce,L.bw,L.bh,b,{glow:clickCols.includes(i),glowSoft:true});
       if(depth>1){ctx.fillStyle='#000a';rr(x+L.bw-30,L.boxY-14,30,20,9);ctx.fill();
         ctx.fillStyle='#ffd23e';ctx.font='900 13px sans-serif';ctx.textAlign='center';
         ctx.fillText('×'+depth,x+L.bw-15,L.boxY-3)}
-      if(showHint&&i===hintCol){
-        const hy=L.boxY+L.bh+16+Math.sin(Date.now()/220)*7;
-        ctx.font='38px sans-serif';ctx.textAlign='center';
-        ctx.fillText('👆',x+L.bw/2,hy+18);
-      }
+      if(buff==='peek'&&depth>1){const nb=vis[1],pal3=palette();
+        ctx.fillStyle=nb.c>=0?pal3[nb.c%7]:'#f5f5f5';
+        ctx.beginPath();ctx.arc(x+13,L.boxY+13,11,0,7);ctx.fill();
+        ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.stroke();
+        ctx.fillStyle=nb.c>=0?'#fff':'#e63946';ctx.font='900 12px sans-serif';ctx.textAlign='center';
+        ctx.fillText(nb.c===WILD?'★':nb.c===BOMB?'💣':GLYPHS[nb.c%7],x+13,L.boxY+17)}
     }else{
       ctx.strokeStyle='#ffffff30';ctx.lineWidth=3;ctx.setLineDash([7,7]);
       rr(x,L.boxY,L.bw,L.bh,10);ctx.stroke();ctx.setLineDash([]);
       ctx.font='26px sans-serif';ctx.textAlign='center';ctx.fillText('✅',x+L.bw/2,L.boxY+L.bh/2+9);
     }
+  }
+  // 订单传送带（中景动态层：包裹往右送）
+  const beltY=L.boxY+L.bh+20;
+  if(beltY+18<L.trayY-22){
+    ctx.fillStyle='#33200f';rr(6,beltY,W-12,19,8);ctx.fill();
+    ctx.fillStyle='#ffb84d44';ctx.fillRect(6,beltY,W-12,2);
+    ctx.fillStyle='#00000066';
+    for(let rx=18;rx<W-10;rx+=26){ctx.beginPath();ctx.arc(rx,beltY+14,3,0,7);ctx.fill()}
+    const pal2=palette(),spd=Date.now()/28;
+    for(let i=0;i<6;i++){
+      const px=((i*74+spd)%(W+56))-28;
+      ctx.globalAlpha=0.92;ctx.fillStyle=pal2[i%7];
+      rr(px,beltY-13,30,15,3);ctx.fill();
+      ctx.fillStyle='rgba(255,242,205,0.8)';ctx.fillRect(px+12,beltY-13,6,15);
+      ctx.globalAlpha=1;
+    }
+    ctx.font='17px sans-serif';ctx.textAlign='right';
+    ctx.fillText('🚚',W-8,beltY+3+Math.sin(Date.now()/300)*1.5);
   }
   // 暂存架
   const danger=st.tray.length>=trayCap-1;
@@ -618,6 +794,12 @@ function draw(){
     ctx.font=`900 ${f.sz}px sans-serif`;ctx.textAlign='center';
     ctx.strokeStyle='#000a';ctx.lineWidth=4;ctx.strokeText(f.txt,f.x,f.y);
     ctx.fillText(f.txt,f.x,f.y);ctx.globalAlpha=1});
+  // 冲击环
+  rings=rings.filter(r=>r.r<r.max);
+  rings.forEach(r=>{r.r+=5.5;ctx.globalAlpha=Math.max(0,0.65*(1-r.r/r.max));
+    ctx.strokeStyle=r.col;ctx.lineWidth=4;
+    ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*0.42,0,0,7);ctx.stroke();ctx.globalAlpha=1});
+  if(flash>0.01){ctx.fillStyle=`rgba(${flashCol},${flash})`;ctx.fillRect(0,0,W,H);flash*=0.82}
   // 横幅
   if(banner&&Date.now()<banner.until){
     const k=Math.min(1,(banner.until-Date.now())/300);
@@ -638,13 +820,14 @@ function floater(txt,x,y,col,sz){floaters.push({txt,x,y,col:col||'#ffd23e',sz:sz
 function showBanner(txt,col,bounce){banner={txt,col:col||'#ffd23e',until:Date.now()+1300,bounce:!!bounce}}
 /* ===== 交互 ===== */
 function snapshot(){history.push(JSON.stringify({idx:st.idx,tray:st.tray,shipments:st.shipments,
-  picks:st.picks,orders:orders,combo,cap:trayCap,cleared:st.cleared}));if(history.length>60)history.shift()}
+  picks:st.picks,orders:orders,combo,cap:trayCap,cleared:st.cleared,orderStreak,lastShipWasOrder}));if(history.length>60)history.shift()}
 function addCoins(n,x,y){
   S.coins+=n;renderHUD();
   if(x!==undefined)floater('+'+n+'🪙',x,y,'#ffd23e',22);
   checkAch();save();
 }
 function pick(col){
+  if(buffPending){toast(t('pickFirst'));return}
   if(over||animating||!st)return;
   const b=topBox(st,col);if(!b)return;
   lastActionAt=Date.now();audio();
@@ -662,27 +845,49 @@ function pick(col){
     burst(W/2,L.trayY+30,42,['#ffb84d','#ff595e','#ffd23e'],5)}
   if(ev.shipped!==null){
     const now=Date.now();
-    combo=(now-lastShipAt<6000)?combo+1:1;lastShipAt=now;
+    combo=(now-lastShipAt<(buff==='combo'?12000:6000))?combo+1:1;lastShipAt=now;
     S.stats.shipped++;S.stats.bestCombo=Math.max(S.stats.bestCombo,combo);
     const rescue=trayBefore>=trayCap-1;
     const pal=palette();const colr=ev.shipped>=0?pal[ev.shipped%7]:'#ffd23e';
-    const n=18+combo*14+(rescue?46:0);
-    burst(W/2,L.trayY+16,n,[colr,'#ffd23e','#ffffff'],rescue?5.6:3.8);
-    if(rescue){S.stats.rescues++;sfx.rescue();shake=9;buzz([40,40,80]);
-      showBanner(t('rescue'),'#ff8a3d',true)}
-    else{sfx.ship(combo);if(combo>=2)showBanner(t('combo',{n:combo}),'#ffd23e',combo>=3)}
-    let gain=(10+combo*5)*(rescue?2:1);
-    // 订单
+    const n=16+combo*16+(rescue?52:0);
+    burst(W/2,L.trayY+16,n,[colr,'#ffd23e','#ffffff'],rescue?6:3.6+combo*0.5);
+    rings.push({x:W/2,y:L.trayY+22,r:8,max:rescue?190:90+combo*34,col:colr});
+    if(rescue){S.stats.rescues++;sfx.rescue();shake=10;buzz([40,40,80]);
+      flash=0.32;flashCol='255,138,61';showBanner(t('rescue'),'#ff8a3d',true)}
+    else{sfx.ship(combo);
+      if(combo>=3){flash=0.16;flashCol='255,210,62';shake=Math.max(shake,4)}
+      if(combo>=2)showBanner(t('combo',{n:combo}),'#ffd23e',combo>=3)}
+    // 经济：发货2币起，连锁/解围/连发加成；订单按连单涨
+    let gain=2+(combo>=3?1:0)+(rescue?2:0)+(buff==='combo'&&combo>=2?2:0);
+    // 订单：按顺序完成，连着完成倍率 ×1→×2→×3，插队发货断连
     const cur=orders.find(o=>o.got<o.need);
-    if(cur&&ev.shipped===cur.c){cur.got++;
-      if(cur.got>=cur.need){gain+=20;S.stats.orders++;sfx.coin();
-        floater(t('orderDone',{n:20}),W/2,L.trayY-44,'#7ed957',21);renderOrders()}}
+    const prevOrder=lastShipWasOrder;
+    if(cur&&ev.shipped===cur.c){cur.got++;lastShipWasOrder=true;
+      if(cur.got>=cur.need){
+        orderStreak=prevOrder?Math.min(3,orderStreak+1):1;
+        const mult=orderStreak;
+        const og=mult+1+(buff==='order'?6:0);gain+=og;S.stats.orders++;sfx.coin();
+        burst(W/2,L.trayY-30,22,['#ffd23e','#7ed957','#fff'],4.2);
+        floater(t('orderDone',{m:mult,n:Math.round(og*coinMult())}),W/2,L.trayY-48,'#7ed957',20+orderStreak*3);
+        renderOrders()}}
+    else lastShipWasOrder=false;
+    gain=Math.round(gain*coinMult());
     addCoins(gain,W/2,L.trayY-16);
     if(mode==='endless'){endlessScore++}
   }
-  hintCol=bestHint();renderOrders();save();
-  if(ev.win){over=true;setTimeout(onWin,650)}
-  else if(ev.fail){over=true;setTimeout(onFail,650)}
+  maxTrayRun=Math.max(maxTrayRun,st.tray.length);
+  renderOrders();save();
+  if(ev.win){over=true;setTimeout(onWin,500)}
+  else if(ev.fail&&buff==='shield'&&!buffShieldUsed){
+    buffShieldUsed=true;
+    const cnt={};st.tray.forEach(c=>{if(c>=0)cnt[c]=(cnt[c]||0)+1});
+    let mc=-1,mn=0;for(const k in cnt)if(cnt[k]>mn){mn=cnt[k];mc=+k}
+    if(mc>=0)st.tray=st.tray.filter(c=>c!==mc);else st.tray=st.tray.slice(2);
+    st.shipments++;showBanner(t('shieldUsed'),'#7ed957',true);
+    burst(W/2,L.trayY+20,48,['#7ed957','#ffd23e','#fff'],5);sfx.rescue();buzz([40,40,80]);
+    renderOrders();save();
+  }
+  else if(ev.fail){over=true;setTimeout(onFail,500)}
 }
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -696,6 +901,7 @@ cv.addEventListener('pointerdown',e=>{
 /* ===== 道具 ===== */
 const PROP_COST={undo:30,shuffle:40,wild:50};
 function useProp(kind){
+  if(buffPending){toast(t('pickFirst'));return}
   if(over||!st)return;audio();lastActionAt=Date.now();
   if(S.props[kind]<=0){
     if(S.coins<PROP_COST[kind]){toast(t('notEnough'));sfx.denied();return}
@@ -709,6 +915,7 @@ function useProp(kind){
     const o=JSON.parse(snap);
     st.idx=o.idx;st.tray=o.tray;st.shipments=o.shipments;st.picks=o.picks;
     orders=o.orders;combo=o.combo;trayCap=o.cap;st.cap=trayCap;st.cleared=o.cleared||[];over=false;
+    orderStreak=o.orderStreak||0;lastShipWasOrder=!!o.lastShipWasOrder;
     sfx.click();renderOrders();
   }else if(kind==='shuffle'){
     // 洗剩余箱颜色（保数量），求解器验可解才生效
@@ -742,12 +949,12 @@ function useProp(kind){
       st.tray=keep;st.shipments++;S.stats.shipped++;
       combo++;lastShipAt=Date.now();sfx.ship(combo);
       burst(W/2,L.trayY+16,34,['#ffd23e','#fff'],4.4);
-      addCoins(15,W/2,L.trayY-16);
+      addCoins(Math.round(3*coinMult()),W/2,L.trayY-16);
     }else sfx.pick(st.tray.length);
     if(remaining(st)===0&&st.tray.length===0){over=true;setTimeout(onWin,500)}
     else if(st.tray.length>=trayCap){over=true;setTimeout(onFail,500)}
   }
-  hintCol=bestHint();renderHUD();renderProps();renderOrders();save();
+  renderHUD();renderProps();renderOrders();save();
 }
 /* ===== 胜负 / 续命 ===== */
 function starsFor(){const sec=(Date.now()-levelStartAt)/1000;
@@ -762,27 +969,30 @@ function onWin(){
     wave++;toast(t('wave',{n:wave}));
     setTimeout(()=>{over=false;startLevel(curLevel,'endless')},1400);return;
   }
-  let reward=50;
+  let reward=0;
   if(mode==='daily'){
     const today=todayStr();
     if(S.dailyDate!==today){
       const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
       S.dailyStreak=(S.dailyDate===yest)?S.dailyStreak+1:1;
-      S.dailyDate=today;S.stats.dailies++;reward=200;
+      S.dailyDate=today;S.stats.dailies++;reward=30;
     }
   }else{
     const st3=starsFor();
     S.stars[curLevel]=Math.max(S.stars[curLevel]||0,st3);
-    reward=30+st3*10;
+    // 胜利奖励随关卡/星级/订单完成数分级，不再恒定
+    reward=3+Math.floor(Math.min(curLevel,90)/15)+st3*2+orders.filter(o=>o.got>=o.need).length;
     if(curLevel>=S.maxLevel)S.maxLevel=Math.min(121,curLevel+1);
     S.level=Math.min(120,curLevel+1);
   }
+  reward=Math.round(reward*coinMult());
   addCoins(reward);checkAch();save();
   setTimeout(()=>{
     const st3=mode==='level'?starsFor():3;
     showPanel(`<h2>${mode==='daily'?t('dailyDone'):t('win')}</h2>
       <div class="stars">${'⭐'.repeat(st3)}${'☆'.repeat(3-st3)}</div>
       <div class="sub">${t('winSub',{t:sec,n:st.shipments})} · +${reward}🪙</div>
+      ${skinGoalHTML()}
       <button class="bigbtn alt" id="dblBtn">${t('doubleCoin',{n:reward})}</button>
       ${mode==='level'&&curLevel<120?`<button class="bigbtn" id="nextBtn">${t('next')} ▶</button>`:''}
       <button class="bigbtn ghost" id="homeBtn">${t('home')}</button>`);
@@ -791,7 +1001,7 @@ function onWin(){
     $('dblBtn').onclick=async e=>{e.target.disabled=true;
       if(await shareGame()){addCoins(reward);toast('+'+reward+'🪙');sfx.coin();track('share_double',{level:curLevel})}
       else e.target.disabled=false};
-  },1500);
+  },1100);
 }
 function onFail(){
   if(panelDone)return;panelDone=true;over=true;sfx.fail();buzz(160);shake=10;
@@ -811,7 +1021,7 @@ function onFail(){
     return;
   }
   // 失败扣币（输要疼，但不扣到负）
-  const penalty=Math.min(20,S.coins);S.coins-=penalty;renderHUD();save();
+  const penalty=Math.min(10,S.coins);S.coins-=penalty;renderHUD();save();
   const freeToday=S.freeReviveDate!==todayStr();
   setTimeout(()=>{
     showPanel(`<h2>😱 ${t('fail')}</h2>
@@ -833,7 +1043,7 @@ function onFail(){
         st.shipments++;
       }
       const L=layout();burst(W/2,L.trayY+20,50,['#7ed957','#ffd23e','#fff'],5);
-      sfx.rescue();hintCol=bestHint();lastActionAt=Date.now();save();
+      sfx.rescue();lastActionAt=Date.now();save();
     };
     $('rvShare').onclick=async()=>{if(await shareGame()){toast(t('shared'));revive('slot')}};
     const rf=$('rvFree');if(rf)rf.onclick=()=>{S.freeReviveDate=todayStr();revive('clear')};
@@ -841,7 +1051,7 @@ function onFail(){
       S.coins-=100;renderHUD();revive('slot')};
     $('rvRetry').onclick=()=>{sfx.click();startLevel(curLevel,mode)};
     $('rvGive').onclick=()=>{sfx.click();startLevel(S.level)};
-  },750);
+  },450);
 }
 async function shareGame(){
   const data={title:'Shelf Jam Sort',text:LANG==='zh'?'货架大堵塞：3个同色打包发货，你能清仓吗？':'Shelf Jam Sort — can you clear the jam?',
@@ -859,12 +1069,13 @@ function renderHUD(){
     mode==='endless'?t('wave',{n:wave})+' · 🚚'+endlessScore:t('level',{n:curLevel});
   $('soundBtn').textContent=S.sound?'🔊':'🔇';
 }
+function nextOrderMult(){return lastShipWasOrder?Math.min(3,orderStreak+1):1}
 function renderOrders(){
   const pal=palette();const cur=orders.findIndex(o=>o.got<o.need);
   $('orders').innerHTML=orders.map((o,i)=>
-    `<div class="order ${i===cur?'cur':''} ${o.got>=o.need?'done':''}">
+    `${i>0?'<span class="oarrow">➜</span>':''}<div class="order ${i===cur?'cur':''} ${o.got>=o.need?'done':''}">
       <span class="sw" style="background:${pal[o.c%7]}">${GLYPHS[o.c%7]}</span>
-      🚚 ${o.got}/${o.need}${o.got>=o.need?' ✅':''}</div>`).join('');
+      🚚 ${o.got}/${o.need}${o.got>=o.need?' ✅':i===cur?` <span class="mult">${orderStreak>0?'🔥':''}×${nextOrderMult()}</span>`:''}</div>`).join('');
 }
 function renderProps(){
   const defs=[['undo','↩️',t('undo')],['shuffle','🔀',t('shuffle')],['wild','★',t('wild')]];
@@ -910,9 +1121,27 @@ function showLevels(){
     startLevel(lv)});
 }
 function skinPrice(i){return i===0?0:150+Math.floor(i/3)*120+(i%3)*80}
+function nextSkinGoal(){
+  // 目标指向下一件还没攒够的；已够买的不再报“还差0”
+  let best=null,unowned=0;
+  for(let i=1;i<24;i++)if(!S.skinsOwned.includes(i)){unowned++;
+    const p=skinPrice(i);
+    if(p>S.coins&&(!best||p<best.price))best={i,price:p}}
+  return best||(unowned?{afford:true}:null);
+}
+function skinGoalHTML(){
+  const g=nextSkinGoal();
+  if(!g)return `<div class="sub">${t('skinAll')}</div>`;
+  if(g.afford)return `<div class="sub">${t('skinAfford')}</div>
+    <div class="pbar"><i style="width:100%"></i></div>`;
+  const name=SKIN_NAMES[LANG][Math.floor(g.i/3)]+['','≋','∴'][g.i%3];
+  const pct=Math.min(100,Math.round(S.coins/g.price*100));
+  return `<div class="sub" style="margin-bottom:2px">${t('nextSkin',{name,n:g.price,d:g.price-S.coins})}</div>
+    <div class="pbar"><i style="width:${pct}%"></i></div>`;
+}
 function showSkins(){
   sfx.click();
-  let html=`<h2>🎨 ${t('skinT',{a:S.skinsOwned.length,b:24})}</h2><div class="skinGrid">`;
+  let html=`<h2>🎨 ${t('skinT',{a:S.skinsOwned.length,b:24})}</h2>${skinGoalHTML()}<div class="skinGrid">`;
   for(let i=0;i<24;i++){
     const pal=PALETTES[Math.floor(i/3)],owned=S.skinsOwned.includes(i);
     html+=`<div class="skin ${S.skin===i?'eq':''}" data-skin="${i}">
@@ -969,10 +1198,10 @@ requestAnimationFrame(draw);
 if(!S.firstDay){S.firstDay=todayStr();save()}
 track('session_start',{level:S.level,returning:S.firstDay!==todayStr()});
 if(S.firstDay!==todayStr())track('d1_return',{});
-setTimeout(()=>{if(!S.seen)toast(t('tapHint'))},900);
+
 /* 测试钩子（本地真点验证用） */
 window.__game={state:()=>({mode,curLevel,wave,coins:S.coins,tray:st?st.tray.slice():[],
-    trayCap,shipments:st?st.shipments:0,picks:st?st.picks:0,over,
+    trayCap,shipments:st?st.shipments:0,picks:st?st.picks:0,over,buff,buffPending,maxTray:maxTrayRun,orderStreak,lastShipWasOrder,hintCols:clickableCols(),
     remaining:st?remaining(st):0,orders:orders.map(o=>({...o})),
     tops:st?st.stacks.map((s,i)=>{const b=topBox(st,i);return b?{c:b.c,sp:b.sp,click:clickable(st,i)}:null}):[]}),
   pick,layout:()=>{const L=layout();return{cols:L.cols,bw:L.bw,bh:L.bh,boxY:L.boxY,
