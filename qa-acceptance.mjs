@@ -25,8 +25,8 @@ async function clickId(id,wait=350){const r=JSON.parse(await ev(`JSON.stringify(
   if(!r){check('click#'+id,false,'missing');return false}
   await click(r.left+r.width/2,r.top+r.height/2,wait);return true}
 async function shot(n){const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(SHOTDIR+n,Buffer.from(r.result.data,'base64'))}
-const state=async()=>JSON.parse(await ev('JSON.stringify(window.__game.state())'));
-const save=async()=>JSON.parse(await ev('JSON.stringify(window.__game.save())'));
+const state=async()=>{for(let i=0;i<50;i++){try{return JSON.parse(await ev('JSON.stringify(window.__game.state())'))}catch(e){await sleep(300)}}throw new Error('__game never ready')};
+const save=async()=>{await state();return JSON.parse(await ev('JSON.stringify(window.__game.save())'))};
 async function clickCol(col,wait=260){const rect=JSON.parse(await ev("JSON.stringify(document.getElementById('cv').getBoundingClientRect())"));
   const lay=JSON.parse(await ev('JSON.stringify(window.__game.layout())'));
   await click(rect.left+lay.colX[col]+lay.bw/2,rect.top+lay.boxY+lay.bh/2,wait)}

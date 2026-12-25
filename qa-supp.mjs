@@ -22,8 +22,8 @@ async function click(x,y,w=250){await send('Input.dispatchMouseEvent',{type:'mou
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});await sleep(w)}
 async function clickSel(sel,w=350){const r=JSON.parse(await ev(`JSON.stringify(document.querySelector('${sel}')?.getBoundingClientRect()||null)`));
   if(!r){check('click '+sel,false,'missing');return}await click(r.left+r.width/2,r.top+r.height/2,w)}
-const state=async()=>JSON.parse(await ev('JSON.stringify(window.__game.state())'));
-const save=async()=>JSON.parse(await ev('JSON.stringify(window.__game.save())'));
+const state=async()=>{for(let i=0;i<50;i++){try{return JSON.parse(await ev('JSON.stringify(window.__game.state())'))}catch(e){await sleep(300)}}throw new Error('__game never ready')};
+const save=async()=>{await state();return JSON.parse(await ev('JSON.stringify(window.__game.save())'))};
 async function clickCol(col,w=180){const rect=JSON.parse(await ev("JSON.stringify(document.getElementById('cv').getBoundingClientRect())"));
   const lay=JSON.parse(await ev('JSON.stringify(window.__game.layout())'));
   await click(rect.left+lay.colX[col]+lay.bw/2,rect.top+lay.boxY+lay.bh/2,w)}
@@ -50,7 +50,7 @@ await clickSel('[data-prop=shuffle]',500);sv=await save();st=await state();
 check('shuffle prop works',sv.props.shuffle===1,`shuffle=${sv.props.shuffle} tops ${topsBefore}->${JSON.stringify(st.tops.map(t=>t&&t.c))}`);
 // 皮肤购买（给足金币走真实存档路径：先打关攒太慢，直接改存档后刷新——仅测购买分支）
 await ev(`(()=>{const k='shelf-jam-sort-save-v1';const s=JSON.parse(localStorage.getItem(k));s.coins=1000;s.maxLevel=30;localStorage.setItem(k,JSON.stringify(s))})()`);
-await send('Page.navigate',{url:BASE+'?test=1&lang=zh'});await sleep(1200);
+await send('Page.navigate',{url:BASE+'?test=1&lang=zh'});await sleep(600);await state();await sleep(400);
 await clickSel('#mSkins',400);
 await clickSel('[data-skin="1"]',500);sv=await save();
 check('skin buy+equip',sv.skinsOwned.includes(1)&&sv.skin===1&&sv.coins===1000-230,`coins=${sv.coins} skin=${sv.skin} owned=${sv.skinsOwned}`);
